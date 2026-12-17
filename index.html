@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Wort-Mastermind – Deutsches Wortspiel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0.7; }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes shakeRow {
+      0%, 100% { transform: translateX(0); }
+      15% { transform: translateX(-6px); }
+      30% { transform: translateX(6px); }
+      45% { transform: translateX(-5px); }
+      60% { transform: translateX(5px); }
+      75% { transform: translateX(-3px); }
+      90% { transform: translateX(3px); }
+    }
+
+    @keyframes flipReveal {
+      0% { transform: rotateX(0deg); }
+      49% { transform: rotateX(90deg); }
+      50% { transform: rotateX(90deg); }
+      100% { transform: rotateX(0deg); }
+    }
+
+    @keyframes winBounce {
+      0%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-14px); }
+      70% { transform: translateY(-6px); }
+    }
+
+    .tile-pop { animation: popIn 0.14s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+    .row-shake { animation: shakeRow 0.42s ease-in-out; }
+    .tile-flip { animation: flipReveal 0.55s ease-in-out forwards; }
+    .tile-win { animation: winBounce 0.55s ease-in-out; }
+
+    .tile-empty {
+      background-color: #1e293b;
+      border: 2px solid #334155;
+      color: #f8fafc;
+    }
+
+    .tile-filled {
+      background-color: #1e293b;
+      border: 2px solid #64748b;
+      color: #ffffff;
+    }
+
+    .tile-active-cursor {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    /* Vorgemerkte grüne Buchstaben in der aktiven Zeile */
+    .tile-locked-hint {
+      background-color: rgba(16, 185, 129, 0.18) !important;
+      border: 2px solid rgba(16, 185, 129, 0.55) !important;
+      color: #6ee7b7 !important;
+    }
+
+    .tile-correct {
+      background-color: #10b981 !important;
+      border-color: #10b981 !important;
+      color: #ffffff !important;
+    }
+
+    .tile-present {
+      background-color: #f59e0b !important;
+      border-color: #f59e0b !important;
+      color: #0f172a !important;
+    }
+
+    .tile-absent {
+      background-color: #334155 !important;
+      border-color: #334155 !important;
+      color: #94a3b8 !important;
+    }
+
+    /* Rotes Lösungsbanner bei Niederlage */
+    .solution-tile {
+      background-color: #dc2626;
+      border: 2px solid #fca5a5;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+    }
+
+    .key-btn {
+      background-color: #334155;
+      color: #f8fafc;
+      transition: transform 0.08s ease, background-color 0.2s ease, color 0.2s ease;
+      touch-action: manipulation;
+    }
+
+    .key-btn:active { transform: scale(0.93); }
+    .key-correct { background-color: #10b981 !important; color: #ffffff !important; }
+    .key-present { background-color: #f59e0b !important; color: #0f172a !important; }
+    .key-absent {
+      background-color: #1e293b !important;
+      color: #64748b !important;
+      border: 1px solid #334155;
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="select-none">
+
+  <!-- HEADER -->
+  <header class="w-full max-w-lg mx-auto px-3 pt-2.5 pb-2 border-b border-slate-800 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-1.5">
+      <button id="btn-help" type="button" aria-label="Spielanleitung" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition active:scale-95" title="Spielanleitung">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </button>
+      <button id="btn-sound" type="button" aria-label="Ton umschalten" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition active:scale-95" title="Ton an/aus">
+        <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="text-center">
+      <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300 bg-clip-text text-transparent">
+        WORT-MASTERMIND
+      </h1>
+      <p id="subtitle-badge" class="text-[11px] font-medium text-slate-400 tracking-wide">
+        Tageswort • A–Z (ohne Ä/Ö/Ü/ß)
+      </p>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <button id="btn-stats" type="button" aria-label="Statistik" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition active:scale-95" title="Statistik">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+      </button>
+      <button id="btn-settings" type="button" aria-label="Einstellungen" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition active:scale-95" title="Optionen">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MODUS-UMSCHALTER -->
+  <div class="w-full max-w-lg mx-auto px-3 pt-2 flex items-center justify-between gap-2 shrink-0">
+    <div class="inline-flex rounded-xl bg-slate-800/90 p-1 border border-slate-700/70">
+      <button id="mode-daily" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-600 text-white shadow">
+        Tageswort
+      </button>
+      <button id="mode-free" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">
+        Freies Spiel
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span id="daily-number" class="text-xs font-semibold text-slate-400 bg-slate-800/60 px-2.5 py-1.5 rounded-lg border border-slate-800">
+        Tag #1
+      </span>
+      <button id="btn-new-free" type="button" class="hidden px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow transition active:scale-95">
+        Neues Wort ↻
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST-CONTAINER -->
+  <div id="toast-container" class="fixed top-24 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex flex-col items-center gap-2 w-11/12 max-w-sm"></div>
+
+  <!-- HAUPTSPIELFELD -->
+  <main class="flex-1 w-full max-w-lg mx-auto flex flex-col items-center justify-center px-3 py-1 min-h-0">
+    <div id="board-wrapper" class="w-full flex flex-col items-center justify-center my-auto">
+      <div id="game-board" class="grid grid-rows-6 gap-1.5 sm:gap-2 w-full max-w-[300px] sm:max-w-[330px]">
+        <!-- 6 Zeilen à 5 Kacheln werden per JS in buildBoardDOM() erzeugt -->
+      </div>
+    </div>
+
+    <!-- Aktionsleiste nach Rundenende (nur bei Sieg, da bei Niederlage das Footer-Banner übernimmt) -->
+    <div id="post-game-bar" class="hidden mt-2 mb-1 flex items-center justify-center gap-2 w-full max-w-[330px]">
+      <button id="btn-open-results" type="button" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition active:scale-95">
+        Ergebnis & Teilen
+      </button>
+      <button id="btn-play-again-bar" type="button" class="flex-1 py-2 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold shadow transition active:scale-95">
+        Freies Spiel starten
+      </button>
+    </div>
+  </main>
+
+  <!-- DEUTSCHE QWERTZ-TASTATUR & LÖSUNGSBANNER (Option 1: Banner ersetzt Tastatur bei Niederlage) -->
+  <footer class="w-full max-w-lg mx-auto px-1.5 pb-2.5 pt-1 shrink-0">
+    <!-- ROTES LÖSUNGSBANNER BEI NIEDERLAGE -->
+    <div id="solution-banner" class="hidden w-full rounded-2xl bg-red-950/90 border-2 border-red-500/80 px-3 py-3 shadow-xl shadow-red-950/50 text-center">
+      <p class="text-[11px] font-bold uppercase tracking-widest text-red-300 mb-2">
+        Richtiges Lösungswort
+      </p>
+      <div id="solution-tiles" class="flex items-center justify-center gap-1.5 mb-3">
+        <!-- 5 rote Lösungskacheln werden per JS gerendert -->
+      </div>
+      <div class="flex items-center justify-center gap-2">
+        <button id="btn-banner-new-word" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95">
+          Neues Wort ↻
+        </button>
+        <button id="btn-banner-stats" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95">
+          Statistik
+        </button>
+      </div>
+    </div>
+
+    <div id="keyboard" class="flex flex-col gap-1.5 w-full">
+      <div class="grid grid-cols-10 gap-1 sm:gap-1.5">
+        <button type="button" data-key="Q" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">Q</button>
+        <button type="button" data-key="W" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">W</button>
+        <button type="button" data-key="E" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">E</button>
+        <button type="button" data-key="R" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">R</button>
+        <button type="button" data-key="T" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">T</button>
+        <button type="button" data-key="Z" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">Z</button>
+        <button type="button" data-key="U" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">U</button>
+        <button type="button" data-key="I" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">I</button>
+        <button type="button" data-key="O" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">O</button>
+        <button type="button" data-key="P" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">P</button>
+      </div>
+
+      <div class="grid grid-cols-9 gap-1 sm:gap-1.5 px-3 sm:px-5">
+        <button type="button" data-key="A" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">A</button>
+        <button type="button" data-key="S" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">S</button>
+        <button type="button" data-key="D" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">D</button>
+        <button type="button" data-key="F" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">F</button>
+        <button type="button" data-key="G" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">G</button>
+        <button type="button" data-key="H" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">H</button>
+        <button type="button" data-key="J" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">J</button>
+        <button type="button" data-key="K" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">K</button>
+        <button type="button" data-key="L" class="key-btn h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">L</button>
+      </div>
+
+      <div class="flex gap-1 sm:gap-1.5">
+        <button type="button" data-key="ENTER" class="key-btn flex-[1.55] h-12 rounded-lg font-bold text-xs sm:text-sm bg-emerald-700/80 hover:bg-emerald-600 text-white flex items-center justify-center">
+          ENTER
+        </button>
+        <button type="button" data-key="Y" class="key-btn flex-1 h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">Y</button>
+        <button type="button" data-key="X" class="key-btn flex-1 h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">X</button>
+        <button type="button" data-key="C" class="key-btn flex-1 h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">C</button>
+        <button type="button" data-key="V" class="key-btn flex-1 h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">V</button>
+        <button type="button" data-key="B" class="key-btn flex-1 h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">B</button>
+        <button type="button" data-key="N" class="key-btn flex-1 h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">N</button>
+        <button type="button" data-key="M" class="key-btn flex-1 h-12 rounded-lg font-bold text-sm sm:text-base flex items-center justify-center">M</button>
+        <button type="button" data-key="BACKSPACE" aria-label="Löschen" class="key-btn flex-[1.55] h-12 rounded-lg font-bold text-base flex items-center justify-center">
+          ⌫
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL: SPIELANLEITUNG -->
+  <div id="modal-help" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h2 class="text-lg font-bold text-white">Spielanleitung</h2>
+        <button type="button" class="close-modal p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+
+      <div class="space-y-4 mt-4 text-sm text-slate-300 leading-relaxed">
+        <p>Errate das geheime <strong class="text-white">5-Buchstaben-Wort</strong> in maximal <strong class="text-white">6 Versuchen</strong>.</p>
+        <p class="text-xs bg-slate-800/80 border border-slate-700 rounded-xl p-3 text-slate-300">
+          <strong class="text-amber-300">Hinweis:</strong> Gespielt wird mit <strong class="text-white">A–Z</strong> (ohne Ä, Ö, Ü, ß). Auf physischen Tastaturen werden Umlaute und ß automatisch in AE/OE/UE/SS umgewandelt.
+        </p>
+
+        <div class="space-y-3 pt-1">
+          <p class="font-semibold text-white">Farb-Beispiele:</p>
+          <div>
+            <div class="flex gap-1.5 mb-1.5">
+              <span class="w-9 h-9 rounded-lg tile-correct font-bold flex items-center justify-center text-base">S</span>
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">T</span>
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">E</span>
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">I</span>
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">N</span>
+            </div>
+            <p class="text-xs text-slate-400"><strong class="text-emerald-400">S</strong> steht an der exakt richtigen Stelle.</p>
+          </div>
+          <div>
+            <div class="flex gap-1.5 mb-1.5">
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">W</span>
+              <span class="w-9 h-9 rounded-lg tile-present font-bold flex items-center justify-center text-base">O</span>
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">L</span>
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">K</span>
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">E</span>
+            </div>
+            <p class="text-xs text-slate-400"><strong class="text-amber-400">O</strong> kommt im Wort vor, aber an einer anderen Stelle.</p>
+          </div>
+          <div>
+            <div class="flex gap-1.5 mb-1.5">
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">B</span>
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">L</span>
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">U</span>
+              <span class="w-9 h-9 rounded-lg tile-absent font-bold flex items-center justify-center text-base">M</span>
+              <span class="w-9 h-9 rounded-lg tile-filled font-bold flex items-center justify-center text-base">E</span>
+            </div>
+            <p class="text-xs text-slate-400"><strong class="text-slate-300">M</strong> kommt im gesuchten Wort nicht vor.</p>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="close-modal mt-5 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
+        Alles klar, los geht's!
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: STATISTIK & TEILEN -->
+  <div id="modal-stats" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md max-h-[88dvh] overflow-y-auto p-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h2 class="text-lg font-bold text-white">Statistik</h2>
+        <button type="button" class="close-modal p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+
+      <div id="stats-outcome-box" class="hidden mt-4 p-3.5 rounded-xl bg-slate-800/90 border border-slate-700 text-center">
+        <p id="stats-outcome-title" class="text-sm font-bold text-emerald-400">Stark gelöst!</p>
+        <p class="text-xs text-slate-400 mt-1">
+          Gesuchtes Wort:
+          <span id="stats-secret-word" class="font-extrabold text-white tracking-widest text-base ml-1 px-2 py-0.5 rounded-lg bg-slate-700/80">STEIN</span>
+        </p>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2 mt-4 text-center">
+        <div class="bg-slate-800/70 rounded-xl p-2.5 border border-slate-800">
+          <div id="stat-played" class="text-xl font-extrabold text-white">0</div>
+          <div class="text-[11px] text-slate-400 leading-tight mt-0.5">Gespielt</div>
+        </div>
+        <div class="bg-slate-800/70 rounded-xl p-2.5 border border-slate-800">
+          <div id="stat-win-pct" class="text-xl font-extrabold text-white">0%</div>
+          <div class="text-[11px] text-slate-400 leading-tight mt-0.5">Gewonnen</div>
+        </div>
+        <div class="bg-slate-800/70 rounded-xl p-2.5 border border-slate-800">
+          <div id="stat-streak" class="text-xl font-extrabold text-emerald-400">0</div>
+          <div class="text-[11px] text-slate-400 leading-tight mt-0.5">Akt. Serie</div>
+        </div>
+        <div class="bg-slate-800/70 rounded-xl p-2.5 border border-slate-800">
+          <div id="stat-max-streak" class="text-xl font-extrabold text-amber-400">0</div>
+          <div class="text-[11px] text-slate-400 leading-tight mt-0.5">Max. Serie</div>
+        </div>
+      </div>
+
+      <div class="mt-5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Verteilung der Versuche</h3>
+        <div id="guess-distribution" class="space-y-1.5"></div>
+      </div>
+
+      <div class="mt-5 pt-4 border-t border-slate-800 flex flex-col sm:flex-row gap-2.5">
+        <button id="btn-share" type="button" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-950/40 flex items-center justify-center gap-2 transition active:scale-95">
+          Ergebnis teilen
+        </button>
+        <button id="btn-modal-next-game" type="button" class="flex-1 py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow transition active:scale-95">
+          Neues Freies Spiel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EINSTELLUNGEN -->
+  <div id="modal-settings" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h2 class="text-lg font-bold text-white">Einstellungen</h2>
+        <button type="button" class="close-modal p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+
+      <div class="divide-y divide-slate-800 mt-2">
+        <div class="py-3.5 flex items-center justify-between gap-4">
+          <div>
+            <p class="text-sm font-semibold text-white">Grüne Buchstaben übernehmen</p>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Überträgt ausschließlich richtig platzierte (grüne) Buchstaben automatisch als Vorgabe in die nächste Reihe.
+            </p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" id="toggle-autofill-green" class="sr-only peer" checked>
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+          </label>
+        </div>
+
+        <div class="py-3.5 flex items-center justify-between gap-4">
+          <div>
+            <p class="text-sm font-semibold text-white">Freie 5-Buchstaben-Wörter erlauben</p>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Erlaubt beliebige 5-Buchstaben-Kombinationen (A–Z), auch wenn sie nicht im Wörterbuch stehen.
+            </p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" id="toggle-allow-unknown" class="sr-only peer">
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+          </label>
+        </div>
+
+        <div class="py-3.5 flex items-center justify-between gap-4">
+          <div>
+            <p class="text-sm font-semibold text-white">Soundeffekte</p>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Dezente Klick-, Aufdeck- und Erfolgstöne über Web Audio.
+            </p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" id="toggle-sound-modal" class="sr-only peer" checked>
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+          </label>
+        </div>
+
+        <div class="py-3.5 text-xs text-slate-400 space-y-1.5">
+          <p class="font-semibold text-slate-300">Über das Wörterbuch</p>
+          <p id="word-count-info">Lade Wörterbuch...</p>
+          <p class="text-[11px] text-slate-500">
+            Alle Einträge sind strikt auf exakt 5 Buchstaben (A–Z, mit AE/OE/UE/SS für Ä/Ö/Ü/ß) geprüft und dedupliziert.
+          </p>
+        </div>
+      </div>
+
+      <button type="button" class="close-modal mt-3 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm transition">
+        Schließen
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: LÖSUNG BEI NIEDERLAGE (Zwingend über allem, nur per Button schließbar) -->
+  <div id="modal-solution" class="fixed inset-0 z-[1000] hidden bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-red-950/95 border-2 border-red-500 rounded-3xl w-full max-w-sm p-6 shadow-2xl shadow-red-950/80 text-center">
+      <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-red-600/30 border border-red-400/50 flex items-center justify-center text-2xl">
+        !
+      </div>
+      <h2 class="text-base sm:text-lg font-extrabold text-red-200 tracking-wide">
+        Schade! Das richtige Wort war:
+      </h2>
+      <div id="modal-solution-tiles" class="flex items-center justify-center gap-2 my-5">
+        <!-- 5 große rote Lösungskacheln werden per JS gerendert -->
+      </div>
+      <button id="btn-solution-to-stats" type="button" class="w-full py-3 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm shadow-lg shadow-red-950/60 transition active:scale-95">
+        Weiter zur Statistik
+      </button>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      "use strict";
+
+      /**
+       * =====================================================================
+       * 1. KONSTANTEN & WORTLISTEN
+       * =====================================================================
+       */
+      const WORDLIST_VERSION = "2026-12-17-v11";
+      const MAX_ROWS = 6;
+      const WORD_LENGTH = 5;
+
+      const EXCLUDED_WORDS = new Set(["ADIEU", "KALBE", "GEEIN", "AARAU"]);
+
+      const RAW_TARGET_WORDS = [
+        "HEUTE", "KRUME", "RAUTE", "TIERE", "ABEND", "APFEL", "BLAUE", "BLUME", "BRIEF", "BRUCH",
+        "DINGE", "DURCH", "ERSTE", "FARBE", "FEUER", "FISCH", "FRAGE", "GABEL", "GEIST", "GLANZ",
+        "GRUBE", "HAFEN", "HANDY", "HAUPT", "HILFE", "HONIG", "HUNDE", "INSEL", "JAHRE", "KAMPF",
+        "KARTE", "KATZE", "KERZE", "KLEID", "KRAFT", "KREIS", "KRIEG", "KRONE", "KUNST", "LAMPE",
+        "LAUBE", "LEBEN", "LEUTE", "LICHT", "LIEBE", "LINIE", "MACHT", "MALER", "MARKT", "MAUER",
+        "MEERE", "MILCH", "MITTE", "MONAT", "MOTOR", "MUSIK", "NACHT", "NADEL", "NAMEN", "NATUR",
+        "NEBEL", "NEBEN", "NUDEL", "ONKEL", "ORDEN", "PAKET", "PAUSE", "PFERD", "PLATZ", "PREIS",
+        "PROBE", "PUNKT", "QUALM", "RADIO", "REGEN", "REISE", "RENTE", "RINGE", "RIPPE", "ROSEN",
+        "RUBIN", "SACHE", "SALAT", "SANFT", "SAUSE", "SCHAL", "SCHAU", "SEELE", "SEITE", "SERIE",
+        "SILBE", "SINNE", "SONNE", "SORGE", "SORTE", "SPIEL", "SPORT", "STADT", "STAMM", "STAND",
+        "STARK", "STARR", "STAUB", "STEIN", "STERN", "STICH", "STIFT", "STIRN", "STOCK", "STOFF",
+        "STOLZ", "STROM", "STUBE", "STUHL", "STURM", "STUTE", "SUCHT", "SUPPE", "TAFEL", "TANTE",
+        "TANZE", "TASSE", "TASTE", "TAUBE", "TEICH", "TEILE", "TIGER", "TINTE", "TISCH", "TOAST",
+        "TRAUM", "TREUE", "TRUPP", "UEBEL", "UEBEN", "UHREN", "UNTEN", "UNTER", "VATER", "VOGEL",
+        "WAGEN", "WALZE", "WANGE", "WANZE", "WAREN", "WARTE", "WEGEN", "WEIDE", "WEILE", "WEINE",
+        "WEISE", "WELLE", "WERKE", "WERTE", "WESPE", "WESTE", "WETTE", "WIEGE", "WIESE", "WINDE",
+        "WITZE", "WOCHE", "WOLKE", "WOLLE", "WORTE", "WUNDE", "WURST", "ZAHLE", "ZANGE", "ZEBRA",
+        "ZEILE", "ZELTE", "ZIEGE", "ZUCHT", "ZUNGE", "ZUTAT", "ZWECK", "ZWEIG", "ADLER", "AHORN",
+        "ALLEE", "ALLES", "ALTER", "AMPEL", "AMSEL", "ANGST", "ANKER", "ASCHE", "BAUCH", "BAUER",
+        "BEERE", "BEIDE", "BEIGE", "BERUF", "BESEN", "BESTE", "BETON", "BIBER", "BIENE", "BIRKE",
+        "BIRNE", "BITTE", "BLASE", "BLATT", "BLECH", "BLICK", "BLIND", "BLITZ", "BLOCK", "BLOND",
+        "BLOSS", "BLUSE", "BODEN", "BOGEN", "BOHNE", "BORKE", "BRAND", "BRAUN", "BRAUT", "BREIT",
+        "BRETT", "BRUST", "BUCHE", "BUCHT", "BUERO", "BUSCH", "CREME", "DACHS", "DAMPF", "DANKE",
+        "DATEI", "DAUER", "DECKE", "DEICH", "DELLE", "DEMUT", "DICHT", "DRAHT", "DRANG", "DRECK",
+        "DRUCK", "DUELL", "DUENE", "DUENN", "DUNST", "EBENE", "ECKIG", "EICHE", "EIFER", "EIGEN",
+        "EILEN", "EIMER", "EINIG", "EISEN", "EISIG", "EITEL", "ELEND", "ENGEL", "ENKEL", "ENORM",
+        "ERNST", "ERNTE", "ESSEN", "ESSIG", "ETAGE", "EXAKT", "EXTRA", "FABEL", "FADEN", "FAHNE",
+        "FAHRT", "FALKE", "FALLE", "FALTE", "FASAN", "FASER", "FAUST", "FEDER", "FEGEN", "FEIER",
+        "FEIND", "FELGE", "FIBEL", "FIDEL", "FINDE", "FIRMA", "FLACH", "FLINK", "FLORA", "FLUCH",
+        "FLUSS", "FOLGE", "FORST", "FRECH", "FREMD", "FRIST", "FROMM", "FROST", "FRUEH", "FUCHS",
+        "FUENF", "FUNKE", "GARBE", "GASSE", "GEBET", "GEBOT", "GEGEN", "GEIER", "GEIGE", "GENAU",
+        "GENIE", "GERNE", "GLATT", "GLEIS", "GLIED", "GNADE", "GRIFF", "GROSS", "GRUEN", "GRUFT",
+        "GRUND", "GUMMI", "GURKE", "HABEN", "HAGEL", "HAKEN", "HALDE", "HALLE", "HARFE", "HAUBE",
+        "HAUCH", "HEBEL", "HECKE", "HEIDE", "HEISS", "HENNE", "HIRSE", "HIRTE", "HITZE", "HOBEL",
+        "HORST", "HOTEL", "HUMOR", "IDEAL", "IMKER", "IMMER", "JACKE", "JEDER", "JETZT", "JUBEL",
+        "KABEL", "KAESE", "KAJAK", "KAKAO", "KAMEL", "KAMIN", "KANAL", "KANNE", "KANTE", "KARRE",
+        "KASSE", "KEGEL", "KEHLE", "KELCH", "KELLE", "KETTE", "KISTE", "KLAGE", "KLANG", "KLEIN",
+        "KLIMA", "KNABE", "KNALL", "KNAPP", "KNETE", "KNOPF", "KOALA", "KOHLE", "KOMIK", "KOMMA",
+        "KOPIE", "KRANK", "KRANZ", "KRAUT", "KREBS", "KREUZ", "KUEHL", "KUEHN", "KUGEL", "KUNDE",
+        "KURVE", "LACHS", "LADEN", "LAGER", "LANZE", "LARVE", "LASER", "LAUNE", "LEBER", "LEDER",
+        "LEHRE", "LEINE", "LEISE", "LIEGE", "LILIE", "LINDE", "LINKS", "LINSE", "LIPPE", "LISTE",
+        "LOCKE", "LOEWE", "LOGIK", "LOKAL", "LOTSE", "LUCHS", "LUNGE", "MAGEN", "MAGER", "MAGIE",
+        "MANGO", "MAPPE", "MARKE", "MASKE", "MASSE", "MATTE", "MEILE", "MEISE", "MENGE", "MESSE",
+        "MIENE", "MIETE", "MILAN", "MINZE", "MODUS", "MOEWE", "MOLCH", "MORAL", "MOTTE", "MUEDE",
+        "MULDE", "MUMIE", "MUTIG", "NACKT", "NAGEL", "NARBE", "NELKE", "NICHT", "NIERE", "NOBEL",
+        "NOTIZ", "OCHSE", "OFFEN", "OLIVE", "ORGAN", "ORKAN", "OSTEN", "OTTER", "OZEAN", "PALME",
+        "PANDA", "PANIK", "PAPST", "PARTY", "PEDAL", "PERLE", "PFOTE", "PFUND", "PHASE", "PILOT",
+        "PISTE", "PIZZA", "PLAGE", "PLANE", "PLATT", "POKAL", "POLAR", "PORTO", "PRINZ", "PROFI",
+        "PUPPE", "QUARK", "QUARZ", "RACHE", "RASCH", "RASEN", "RATTE", "RAUCH", "RAUPE", "RECHT",
+        "REGAL", "REGEL", "REICH", "REIHE", "RIESE", "RINDE", "ROBBE", "ROLLE", "ROMAN", "RUDEL",
+        "RUDER", "RUHIG", "RUNDE", "SAEGE", "SAGEN", "SAHNE", "SALBE", "SALON", "SAMEN", "SAUER",
+        "SCHAF", "SCHEU", "SCHUH", "SECHS", "SEGEL", "SEGEN", "SEHEN", "SEIDE", "SEIFE", "SICHT",
+        "SITTE", "SKALA", "SOCKE", "SOHLE", "SPAET", "SPALT", "SPATZ", "SPECK", "SPION", "SPITZ",
+        "SPOTT", "SPULE", "STAAT", "STAHL", "STALL", "STEIL", "STIER", "STILL", "STUMM", "SUESS",
+        "SUMPF", "SZENE", "TABAK", "TADEL", "TALER", "TANKE", "TANNE", "TATZE", "TENOR", "TEUER",
+        "THEMA", "THRON", "TIEFE", "TITEL", "TONNE", "TORTE", "TREND", "TRICK", "TRITT", "TROST",
+        "TRUEB", "TRUHE", "TULPE", "UMZUG", "UNMUT", "VIDEO", "VILLA", "VORNE", "WAAGE", "WACHE",
+        "WACHS", "WAFFE", "WAISE", "WANNE", "WEBER", "WEICH", "WEISS", "WELPE", "WENDE", "WENIG",
+        "WERFT", "WESEN", "WITWE", "ZECKE", "ZELLE", "ZEUGE", "ZITAT", "ZWERG", "ZWIRN"
+      ];
+
+      const RAW_ALLOWED_GUESSES = [
+        "RAUTE", "TIERE", "LAUBE", "TASTE", "RASTE", "KASTE", "GASTE", "FASTE", "BAUEN", "BEINE",
+        "BERGE", "BETEN", "BUNDE", "BUNTE", "DAMEN", "DATEN", "DEINE", "DENKE", "DIEBE", "DIENT",
+        "DIESE", "DOLCH", "DORFE", "DORNE", "DUMME", "DUETT", "ECHTE", "ECKEN", "EDLEN", "EINEN",
+        "EINER", "EINES", "ERBEN", "ETWAS", "EWIGE", "FELDE", "FERNE", "FESTE", "FETTE", "FILME",
+        "FLUGE", "FOLGT", "FORME", "FRAGT", "FREIE", "FREUD", "FREUT", "FUGEN", "GABEN", "GANGE",
+        "GANZE", "GEBEN", "GEHEN", "GELBE", "GELTE", "GRAUE", "GREIF", "GRILL", "GRIMM", "GROBE",
+        "GUETE", "HALBE", "HALME", "HALTE", "HANDE", "HARTE", "HASEN", "HASST", "HAUEN", "HAUFE",
+        "HEFTE", "HEILT", "HEIME", "HEIZT", "HELDE", "HELFE", "HELFT", "HELLE", "HELME", "HEMDE",
+        "HERAB", "HERAN", "HERDE", "HERRN", "HERZE", "HETZE", "HEXEN", "HIEBE", "HINAB", "HINAN",
+        "HOCKE", "HOFES", "HOHEN", "HOHLE", "HOLEN", "HOLTE", "HORDE", "HOSEN", "HUPEN", "HUTEN",
+        "IDEEN", "INDEM", "INNEN", "INNIG", "IRREN", "JAGEN", "JECKE", "JEDEM", "JEDEN", "JEDES",
+        "JEHER", "JUNGE", "KAHLE", "KALTE", "KAPPE", "KATER", "KAUFE", "KAUFT", "KEHRE", "KEHRT",
+        "KEILE", "KEIME", "KEINE", "KENNE", "KENNT", "KERBE", "KERLE", "KERNE", "KIELE", "KIESE",
+        "KINDE", "KINNE", "KIOSK", "KIRRE", "KLAMM", "KLAPP", "KLARE", "KLAUE", "KLEBE", "KLEBT",
+        "KLIMM", "KLING", "KLIPP", "KLOSE", "KLUGE", "KNAST", "KNICK", "KNIEN", "KNOTE", "KOCHE",
+        "KOCHT", "KOMME", "KOMMT", "KORBE", "KRAUS", "KROPF", "KRUMM", "KUHLE", "KUPPE", "KURSE",
+        "KURZE", "KUTTE", "LACHE", "LACHT", "LAGEN", "LAHME", "LAMME", "LANDE", "LANGE", "LASSE",
+        "LASST", "LASTE", "LAUCH", "LAUFE", "LAUFT", "LAUTE", "LEBTE", "LEDIG", "LEERE", "LEGEN",
+        "LEGTE", "LEHNE", "LEHRT", "LEIBE", "LEIDE", "LEITE", "LENKE", "LERNE", "LERNT", "LESEN",
+        "LESER", "LETZT", "LIEBT", "LIEDE", "LIEFE", "LIEGT", "LITZE", "LOBEN", "LOBTE", "LOCHT",
+        "LOHNE", "LOHNT", "LOOSE", "LOSEN", "LOTTO", "LUEGE", "LUSTE", "MACHE", "MADEN", "MAGMA",
+        "MAGST", "MAHNE", "MAHNT", "MALEN", "MALTE", "MANIE", "MANNE", "MAULE", "MEINE", "MEINT",
+        "MEIST", "MELDE", "MELKE", "MERKE", "MERKT", "METAL", "METER", "MILDE", "MINEN", "MISCH",
+        "MISST", "MODEN", "MODEL", "MOGEL", "MONDE", "MOOSE", "MORDE", "MOTIV", "MUEHE", "MUELL",
+        "MUNDE", "MURRE", "MUSST", "NAGEN", "NAHEN", "NAHME", "NARRE", "NASCH", "NASEN", "NASSE",
+        "NEFFE", "NEHME", "NEHMT", "NEIDE", "NEIGE", "NEIGT", "NENNE", "NENNT", "NERVE", "NERVT",
+        "NESTE", "NETTE", "NETZE", "NEUEM", "NEUEN", "NEUER", "NEUES", "NICKE", "NICKT", "NIESE",
+        "NIPPE", "NISSE", "NOCKE", "NOTEN", "NUTZE", "NUTZT", "OBERN", "OBSTE", "OHREN", "OPFER",
+        "OPIUM", "OPTIK", "ORDER", "ORGEL", "ORTEN", "PAARE", "PACKE", "PACKT", "PAGEN", "PANNE",
+        "PAPPE", "PARAT", "PARKE", "PARKT", "PARTE", "PASSE", "PASST", "PAUKE", "PECHE", "PEGEL",
+        "PELZE", "PENNE", "PFADE", "PFAHL", "PFAND", "PFEIL", "PIANO", "PICKE", "PICKT", "PILZE",
+        "PINIE", "PLANT", "PLUMP", "POCKE", "POREN", "PORTE", "POSEN", "POSTE", "PRIMA", "PROST",
+        "PRUNK", "PUDEL", "PUDER", "PUMPE", "PUMPT", "PUTEN", "PUTZE", "PUTZT", "QUELL", "QUERE",
+        "RADEL", "RADLE", "RAGEN", "RAHME", "RAMME", "RANDE", "RANGE", "RANKE", "RATEN", "RAUBE",
+        "RAUBT", "RAUHE", "RAUME", "REBEN", "RECKE", "REDEN", "REDET", "REGIE", "REGTE", "REIBE",
+        "REIFE", "REIME", "REINE", "REIST", "REITE", "REIZE", "REIZT", "RETTE", "RIEBE", "RIECH",
+        "RIEGE", "RIETE", "RINGT", "RINNE", "RISSE", "RITTE", "RITZE", "ROBEN", "ROCKE", "ROCKT",
+        "RODEL", "ROHRE", "ROLLT", "ROSIG", "ROSTE", "ROTEN", "ROTER", "ROTES", "RUFEN", "RUFER",
+        "RUFST", "RUHME", "RUMEN", "RUMPF", "RUNEN", "RUPFE", "RUPFT", "RUSSE", "RUTEN", "SAATE",
+        "SACHT", "SACKT", "SAGTE", "SAITE", "SALZE", "SALZT", "SANDE", "SANDT", "SANGE", "SANKT",
+        "SARGE", "SATTE", "SATZE", "SAUCE", "SAUFE", "SAUFT", "SAUGE", "SAUGT", "SAUNE", "SAUST",
+        "SCHAD", "SCHAM", "SCHAR", "SCHMU", "SCHOB", "SCHON", "SCHOR", "SCHOT", "SCHUB", "SCHUL",
+        "SCHUR", "SCHUT", "SEGNE", "SEHER", "SEHNE", "SEHNT", "SEICH", "SEILE", "SEINE", "SELBE",
+        "SENDE", "SENFE", "SENGE", "SENKE", "SENKT", "SESAM", "SETZE", "SETZT", "SIEBE", "SIEBT",
+        "SIEDE", "SIEGE", "SIEGT", "SIEHE", "SIEHT", "SINGE", "SINGT", "SINKE", "SINKT", "SINNT",
+        "SIPPE", "SITZE", "SITZT", "SOHNE", "SOLCH", "SOLDE", "SOLLE", "SOLLT", "SONDE", "SONNT",
+        "SONST", "SORGT", "SOSSE", "SPANN", "SPARE", "SPART", "SPASS", "SPATE", "SPEER", "SPERR",
+        "SPIES", "SPINN", "SPREU", "SPULT", "SPURE", "SPURT", "STABE", "STACH", "STANK", "STAPF",
+        "STARB", "START", "STAUN", "STECK", "STEGE", "STEHE", "STEHT", "STEIF", "STEIG", "STELE",
+        "STELL", "STEPP", "STETE", "STETS", "STICK", "STIEG", "STIEL", "STILE", "STINK", "STOPF",
+        "STOPP", "STORE", "STORM", "STORT", "STOSS", "STRAF", "STREB", "STREU", "STROH", "STUCK",
+        "STUFE", "STUND", "STUPF", "STURZ", "STUTZ", "SUCHE", "SUDEN", "SUMME", "SUMMT", "SUPER",
+        "SURFE", "SURFT", "SURRE", "SURRT", "TAGEN", "TAGTE", "TAKTE", "TANZT", "TAPFE", "TAPPE",
+        "TAPPT", "TARIF", "TARNE", "TARNT", "TATEN", "TAUCH", "TAUFE", "TAUFT", "TAUGE", "TAUGT",
+        "TAXEN", "TEIGE", "TEILT", "TEURE", "TEXTE", "THEKE", "THESE", "TICKE", "TICKT", "TILGE",
+        "TILGT", "TIPPE", "TIPPT", "TOBEN", "TOBTE", "TODES", "TOLLE", "TOPFE", "TOREN", "TORFE",
+        "TOTAL", "TOTEM", "TOTEN", "TOTER", "TOTES", "TRABE", "TRABT", "TRAGE", "TRAGT", "TRAKT",
+        "TRAMP", "TRANK", "TRAPP", "TRATE", "TRAUE", "TRAUT", "TREFF", "TREIB", "TRENN", "TRETE",
+        "TRIEB", "TRIEF", "TROPF", "TROTT", "TROTZ", "TRUBE", "TRUGE", "TRUGT", "TRUMM", "TRUNK",
+        "TUCKE", "TUMBE", "TUMOR", "TUNKE", "TUNKT", "TUPFE", "TUPFT", "TURME", "TURNE", "TURNT",
+        "TUSCH", "UEBTE", "ULKEN", "UMHER", "UMWEG", "UNART", "UNGAR", "UNRAT", "UNRUH", "URALT",
+        "URINE", "VIELE", "VIRUS", "VOLLE", "VORAB", "VORAN", "WACHT", "WADEN", "WAGTE", "WAHLE",
+        "WAHNE", "WAHRE", "WAHRT", "WALDE", "WALKE", "WALKT", "WALLE", "WALLT", "WALZT", "WANDE",
+        "WANKE", "WANKT", "WARME", "WARNE", "WARNT", "WARST", "WASCH", "WATEN", "WATET", "WATTE",
+        "WEBEN", "WEBTE", "WECKE", "WECKT", "WEDEL", "WEDER", "WEHEN", "WEHRE", "WEHRT", "WEIBE",
+        "WEIHE", "WEIHT", "WEILT", "WEINT", "WEITE", "WELKE", "WELKT", "WERBE", "WERBT", "WERDE",
+        "WERFE", "WERKT", "WETZT", "WICHT", "WICKE", "WIDER", "WIDME", "WIDMT", "WIEGT", "WILLE",
+        "WINDT", "WINKE", "WINKT", "WIPPE", "WIPPT", "WIRBT", "WIRFT", "WIRKE", "WIRKT", "WIRRE",
+        "WIRRT", "WIRTS", "WISCH", "WISSE", "WISST", "WOGEN", "WOHER", "WOHIN", "WOHNE", "WOHNT",
+        "WOLFE", "WOLLT", "WONNE", "WORAN", "WORIN", "WORUM", "WRACK", "WUCHS", "WUCHT", "WULST",
+        "WURDE", "WUTEN", "ZACKE", "ZACKT", "ZAGTE", "ZAHLT", "ZAHME", "ZAHNE", "ZAHNT", "ZANKE",
+        "ZANKT", "ZAPFE", "ZAPFT", "ZARTE", "ZAUNE", "ZECHE", "ZECHT", "ZEHEN", "ZEHRE", "ZEHRT",
+        "ZEIGE", "ZEIGT", "ZEISE", "ZERRE", "ZERRT", "ZEUGT", "ZICKE", "ZIEHE", "ZIEHT", "ZIELE",
+        "ZIELT", "ZIEME", "ZIEMT", "ZIERE", "ZIERT", "ZINNE", "ZINSE", "ZIRPE", "ZIRPT", "ZISCH",
+        "ZITZE", "ZIVIL", "ZOCKE", "ZOCKT", "ZOFEN", "ZOGEN", "ZOGST", "ZOLLE", "ZOLLT", "ZONEN",
+        "ZOPFE", "ZORNE", "ZOTTE", "ZUCKE", "ZUGIG", "ZUMAL", "ZUPFE", "ZUPFT", "ZURUF", "ZUVOR",
+        "ZWACK", "ZWANG", "ZWEIT"
+      ];
+
+      // Strikt auf /^[A-Z]{5}$/ filtern, EXCLUDED_WORDS ausschließen und deduplizieren
+      const TARGET_WORDS = Array.from(
+        new Set(
+          RAW_TARGET_WORDS
+            .map(w => w.trim().toUpperCase())
+            .filter(w => /^[A-Z]{5}$/.test(w) && !EXCLUDED_WORDS.has(w))
+        )
+      ).sort();
+
+      const ALLOWED_GUESSES = Array.from(
+        new Set([
+          ...TARGET_WORDS,
+          ...RAW_ALLOWED_GUESSES
+            .map(w => w.trim().toUpperCase())
+            .filter(w => /^[A-Z]{5}$/.test(w) && !EXCLUDED_WORDS.has(w))
+        ])
+      ).sort();
+
+      const ALLOWED_SET = new Set(ALLOWED_GUESSES);
+
+      const STORAGE_KEYS = {
+        STATS: "wort_mastermind_stats_v1",
+        DAILY_STATE: "wort_mastermind_daily_v11",
+        SETTINGS: "wort_mastermind_settings_v1"
+      };
+
+      /**
+       * =====================================================================
+       * 2. ZUSTANDSVARIABLEN
+       * =====================================================================
+       */
+      let settings = {
+        allowUnknown: false,
+        soundEnabled: true,
+        autoFillGreen: true
+      };
+
+      let stats = {
+        played: 0,
+        won: 0,
+        currentStreak: 0,
+        maxStreak: 0,
+        distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }
+      };
+
+      // Speichert AUSSCHLIESSLICH grüne Buchstaben (status === 'correct')
+      let lockedLetters = Array(WORD_LENGTH).fill("");
+
+      let gameState = {
+        mode: "daily",
+        dayKey: "",
+        dayNumber: 1,
+        secretWord: TARGET_WORDS[0] || "HEUTE",
+        guesses: [],
+        evaluations: [],
+        currentRow: 0,
+        currentGuess: Array(WORD_LENGTH).fill(""),
+        status: "playing",
+        isAnimating: false
+      };
+
+      let unlockFallbackTimer = null;
+
+      const boardEl = document.getElementById("game-board");
+      const toastContainer = document.getElementById("toast-container");
+
+      /**
+       * =====================================================================
+       * 3. WEB AUDIO API SOUND ENGINE
+       * =====================================================================
+       */
+      class SoundEffects {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+        }
+
+        init() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === "suspended") {
+              this.ctx.resume().catch(() => {});
+            }
+          } catch (e) {}
+        }
+
+        playTone(freq, type = "sine", duration = 0.08, gainVal = 0.08, delay = 0) {
+          if (!this.enabled) return;
+          try {
+            this.init();
+            if (!this.ctx) return;
+
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start(now);
+            osc.stop(now + duration + 0.01);
+          } catch (e) {}
+        }
+
+        keyPress() { this.playTone(420, "triangle", 0.055, 0.06); }
+        backspace() { this.playTone(300, "triangle", 0.06, 0.05); }
+        flipTile(index) { this.playTone(340 + index * 45, "sine", 0.09, 0.06); }
+        error() {
+          this.playTone(190, "sawtooth", 0.14, 0.06, 0);
+          this.playTone(155, "sawtooth", 0.16, 0.06, 0.09);
+        }
+        win() {
+          [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+            this.playTone(freq, "triangle", 0.22, 0.09, idx * 0.11);
+          });
+        }
+        lose() {
+          [349.23, 311.13, 277.18].forEach((freq, idx) => {
+            this.playTone(freq, "sine", 0.25, 0.07, idx * 0.16);
+          });
+        }
+      }
+
+      const sfx = new SoundEffects();
+
+      /**
+       * =====================================================================
+       * 4. DATUM, DETERMINISTISCHER SEED (FNV-1a + Mulberry32) & STORAGE
+       * =====================================================================
+       */
+      function getTodayInfo() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, "0");
+        const day = String(now.getDate()).padStart(2, "0");
+        const key = `${year}-${month}-${day}`;
+
+        const epoch = Date.UTC(2026, 0, 1);
+        const todayUtc = Date.UTC(year, now.getMonth(), now.getDate());
+        const diffDays = Math.floor((todayUtc - epoch) / 86400000);
+        const dayNumber = Math.max(1, diffDays + 1);
+
+        return { key, dayNumber };
+      }
+
+      function hashStringFNV1a(str) {
+        let hash = 2166136261;
+        for (let i = 0; i < str.length; i++) {
+          hash ^= str.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        return hash >>> 0;
+      }
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a = (a + 0x6D2B79F5) >>> 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function getDailyWord(dateKey) {
+        if (TARGET_WORDS.length === 0) return "HEUTE";
+        const seed = hashStringFNV1a(`${WORDLIST_VERSION}-${dateKey}`);
+        const rng = mulberry32(seed);
+        const index = Math.floor(rng() * TARGET_WORDS.length);
+        return TARGET_WORDS[index];
+      }
+
+      function getRandomWord(excludeWord = "") {
+        if (TARGET_WORDS.length <= 1) return TARGET_WORDS[0] || "HEUTE";
+        let candidate = "";
+        let guard = 0;
+        do {
+          candidate = TARGET_WORDS[Math.floor(Math.random() * TARGET_WORDS.length)];
+          guard++;
+        } while (candidate === excludeWord && guard < 20);
+        return candidate;
+      }
+
+      function loadPersistedData() {
+        try {
+          const rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+          if (rawSettings) {
+            const parsed = JSON.parse(rawSettings);
+            if (parsed && typeof parsed === "object") {
+              settings = { ...settings, ...parsed };
+            }
+          }
+        } catch (e) {}
+
+        try {
+          const rawStats = localStorage.getItem(STORAGE_KEYS.STATS);
+          if (rawStats) {
+            const parsed = JSON.parse(rawStats);
+            if (parsed && typeof parsed === "object" && parsed.distribution) {
+              stats = { ...stats, ...parsed };
+            }
+          }
+        } catch (e) {}
+
+        sfx.enabled = Boolean(settings.soundEnabled);
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        } catch (e) {}
+      }
+
+      function saveStats() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(stats));
+        } catch (e) {}
+      }
+
+      function saveDailyState() {
+        if (gameState.mode !== "daily") return;
+        try {
+          const payload = {
+            dayKey: gameState.dayKey,
+            version: WORDLIST_VERSION,
+            targetHash: hashStringFNV1a(gameState.secretWord),
+            secretWord: gameState.secretWord,
+            guesses: gameState.guesses,
+            evaluations: gameState.evaluations,
+            currentRow: gameState.currentRow,
+            currentGuess: gameState.currentGuess,
+            status: gameState.status
+          };
+          localStorage.setItem(STORAGE_KEYS.DAILY_STATE, JSON.stringify(payload));
+        } catch (e) {}
+      }
+
+      function loadDailyState(todayKey) {
+        try {
+          const rawStr = localStorage.getItem(STORAGE_KEYS.DAILY_STATE);
+          if (!rawStr) return null;
+          const raw = JSON.parse(rawStr);
+          const expectedWord = getDailyWord(todayKey);
+          const expectedHash = hashStringFNV1a(expectedWord);
+
+          if (
+            raw &&
+            raw.dayKey === todayKey &&
+            raw.version === WORDLIST_VERSION &&
+            raw.targetHash === expectedHash &&
+            raw.secretWord === expectedWord &&
+            Array.isArray(raw.guesses) &&
+            Array.isArray(raw.evaluations)
+          ) {
+            return raw;
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      /**
+       * =====================================================================
+       * 5. ZWEI-PASS-ALGORITHMUS & GRÜNE BUCHSTABEN ÜBERNEHMEN
+       * =====================================================================
+       */
+      function evaluateGuess(guess, target) {
+        const result = new Array(WORD_LENGTH).fill("absent");
+        const remainingCounts = {};
+
+        for (let i = 0; i < WORD_LENGTH; i++) {
+          if (guess[i] === target[i]) {
+            result[i] = "correct";
+          } else {
+            const ch = target[i];
+            remainingCounts[ch] = (remainingCounts[ch] || 0) + 1;
+          }
+        }
+
+        for (let i = 0; i < WORD_LENGTH; i++) {
+          if (result[i] === "correct") continue;
+          const ch = guess[i];
+          if (remainingCounts[ch] && remainingCounts[ch] > 0) {
+            result[i] = "present";
+            remainingCounts[ch]--;
+          }
+        }
+
+        return result;
+      }
+
+      function isPositionLocked(index) {
+        return Boolean(settings.autoFillGreen && lockedLetters[index]);
+      }
+
+      function recomputeLockedLetters() {
+        lockedLetters = Array(WORD_LENGTH).fill("");
+        for (let r = 0; r < gameState.guesses.length; r++) {
+          const guess = gameState.guesses[r];
+          const evalRow = gameState.evaluations[r];
+          if (!guess || !evalRow) continue;
+          for (let c = 0; c < WORD_LENGTH; c++) {
+            // AUSSCHLIESSLICH grüne Buchstaben ('correct') sperren
+            if (evalRow[c] === "correct") {
+              lockedLetters[c] = guess[c];
+            }
+          }
+        }
+      }
+
+      function prepareNextRow(preserveFreeChars = false) {
+        recomputeLockedLetters();
+        const nextGuess = Array(WORD_LENGTH).fill("");
+        for (let i = 0; i < WORD_LENGTH; i++) {
+          if (isPositionLocked(i)) {
+            nextGuess[i] = lockedLetters[i];
+          } else if (preserveFreeChars && Array.isArray(gameState.currentGuess) && gameState.currentGuess[i]) {
+            nextGuess[i] = gameState.currentGuess[i];
+          }
+        }
+        gameState.currentGuess = nextGuess;
+      }
+
+      function getActiveCursorIndex() {
+        if (gameState.status !== "playing" || gameState.currentRow >= MAX_ROWS) return -1;
+        for (let i = 0; i < WORD_LENGTH; i++) {
+          if (!isPositionLocked(i) && gameState.currentGuess[i] === "") {
+            return i;
+          }
+        }
+        return -1;
+      }
+
+      /**
+       * =====================================================================
+       * 6. UI-AUFBAU, RENDERING & ROTES LÖSUNGSBANNER
+       * =====================================================================
+       */
+      function buildBoardDOM() {
+        if (!boardEl) return;
+        boardEl.innerHTML = "";
+        for (let r = 0; r < MAX_ROWS; r++) {
+          const rowEl = document.createElement("div");
+          rowEl.id = `row-${r}`;
+          rowEl.className = "grid grid-cols-5 gap-1.5 sm:gap-2";
+          for (let c = 0; c < WORD_LENGTH; c++) {
+            const tile = document.createElement("div");
+            tile.id = `tile-${r}-${c}`;
+            tile.className =
+              "aspect-square rounded-xl flex items-center justify-center text-2xl sm:text-3xl font-extrabold uppercase transition-colors duration-150 tile-empty";
+            rowEl.appendChild(tile);
+          }
+          boardEl.appendChild(rowEl);
+        }
+      }
+
+      function renderSolutionBanner() {
+        const banner = document.getElementById("solution-banner");
+        const tilesContainer = document.getElementById("solution-tiles");
+        const keyboard = document.getElementById("keyboard");
+        if (!banner || !tilesContainer) return;
+
+        if (gameState.status === "lost") {
+          tilesContainer.innerHTML = "";
+          for (const ch of gameState.secretWord) {
+            const tile = document.createElement("span");
+            tile.className =
+              "solution-tile w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center text-xl sm:text-2xl font-extrabold uppercase tracking-wider";
+            tile.textContent = ch;
+            tilesContainer.appendChild(tile);
+          }
+          banner.classList.remove("hidden");
+          if (keyboard) keyboard.classList.add("hidden");
+        } else {
+          banner.classList.add("hidden");
+          tilesContainer.innerHTML = "";
+          if (keyboard) keyboard.classList.remove("hidden");
+        }
+      }
+
+      function showToast(message, type = "info", duration = 2200) {
+        if (!toastContainer) return;
+        const toast = document.createElement("div");
+        const bgStyles = {
+          info: "bg-slate-800 border-slate-600 text-white",
+          error: "bg-rose-950/95 border-rose-500/70 text-rose-100",
+          success: "bg-emerald-950/95 border-emerald-500/70 text-emerald-100"
+        };
+
+        toast.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold shadow-xl backdrop-blur-md transition-all duration-200 transform translate-y-0 opacity-100 text-center ${bgStyles[type] || bgStyles.info}`;
+        toast.textContent = message;
+
+        toastContainer.innerHTML = "";
+        toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = "0";
+          toast.style.transform = "translateY(-6px)";
+          setTimeout(() => toast.remove(), 220);
+        }, duration);
+      }
+
+      function showUnknownWordToast(word) {
+        if (!toastContainer) return;
+        const toast = document.createElement("div");
+        toast.className =
+          "pointer-events-auto px-3.5 py-2.5 rounded-xl border bg-rose-950/95 border-rose-500/70 text-rose-100 text-xs sm:text-sm font-semibold shadow-xl backdrop-blur-md flex flex-col items-center gap-2 text-center";
+
+        const label = document.createElement("span");
+        label.textContent = `„${word}“ steht nicht im Wörterbuch.`;
+
+        const quickBtn = document.createElement("button");
+        quickBtn.type = "button";
+        quickBtn.className =
+          "px-2.5 py-1 rounded-lg bg-rose-800/80 hover:bg-rose-700 text-white text-[11px] font-bold border border-rose-400/40 transition active:scale-95";
+        quickBtn.textContent = "Freie Wörter erlauben & übernehmen";
+        quickBtn.addEventListener("click", () => {
+          settings.allowUnknown = true;
+          saveSettings();
+          updateHeaderAndControls();
+          toast.remove();
+          handleEnter();
+        });
+
+        toast.appendChild(label);
+        toast.appendChild(quickBtn);
+
+        toastContainer.innerHTML = "";
+        toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          if (toast.parentNode) {
+            toast.style.opacity = "0";
+            toast.style.transform = "translateY(-6px)";
+            setTimeout(() => toast.remove(), 220);
+          }
+        }, 3800);
+      }
+
+      function renderBoardStatic() {
+        const activeRow = gameState.currentRow;
+        const activeCursor = getActiveCursorIndex();
+
+        for (let r = 0; r < MAX_ROWS; r++) {
+          const rowEl = document.getElementById(`row-${r}`);
+          if (rowEl) rowEl.classList.remove("row-shake");
+
+          for (let c = 0; c < WORD_LENGTH; c++) {
+            const tile = document.getElementById(`tile-${r}-${c}`);
+            if (!tile) continue;
+
+            tile.className =
+              "aspect-square rounded-xl flex items-center justify-center text-2xl sm:text-3xl font-extrabold uppercase transition-colors duration-150";
+
+            if (r < activeRow && gameState.guesses[r]) {
+              const letter = gameState.guesses[r][c] || "";
+              const state = (gameState.evaluations[r] && gameState.evaluations[r][c]) || "absent";
+              tile.textContent = letter;
+              tile.classList.add(`tile-${state}`);
+            } else if (r === activeRow && gameState.status === "playing" && activeRow < MAX_ROWS) {
+              const isLocked = isPositionLocked(c);
+              const letter = isLocked ? lockedLetters[c] : (gameState.currentGuess[c] || "");
+
+              tile.textContent = letter;
+              if (isLocked) {
+                tile.classList.add("tile-locked-hint");
+              } else {
+                tile.classList.add(letter ? "tile-filled" : "tile-empty");
+              }
+              if (c === activeCursor) {
+                tile.classList.add("tile-active-cursor");
+              }
+            } else {
+              tile.textContent = "";
+              tile.classList.add("tile-empty");
+            }
+          }
+        }
+
+        renderSolutionBanner();
+        updateKeyboardColors();
+        updateHeaderAndControls();
+      }
+
+      function updateKeyboardColors() {
+        const priority = { correct: 3, present: 2, absent: 1 };
+        const bestState = {};
+
+        for (let r = 0; r < gameState.guesses.length; r++) {
+          const word = gameState.guesses[r];
+          const evalRow = gameState.evaluations[r];
+          if (!word || !evalRow) continue;
+          for (let c = 0; c < WORD_LENGTH; c++) {
+            const letter = word[c];
+            const state = evalRow[c];
+            if (!bestState[letter] || priority[state] > priority[bestState[letter]]) {
+              bestState[letter] = state;
+            }
+          }
+        }
+
+        document.querySelectorAll("#keyboard button[data-key]").forEach(btn => {
+          const key = btn.getAttribute("data-key");
+          if (key === "ENTER" || key === "BACKSPACE") return;
+          btn.classList.remove("key-correct", "key-present", "key-absent");
+          if (bestState[key]) {
+            btn.classList.add(`key-${bestState[key]}`);
+          }
+        });
+      }
+
+      function updateHeaderAndControls() {
+        const btnDaily = document.getElementById("mode-daily");
+        const btnFree = document.getElementById("mode-free");
+        const badge = document.getElementById("subtitle-badge");
+        const dailyNum = document.getElementById("daily-number");
+        const btnNewFree = document.getElementById("btn-new-free");
+        const postGameBar = document.getElementById("post-game-bar");
+
+        if (gameState.mode === "daily") {
+          if (btnDaily) btnDaily.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-600 text-white shadow";
+          if (btnFree) btnFree.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white";
+          if (badge) badge.textContent = "Tageswort • A–Z (ohne Ä/Ö/Ü/ß)";
+          if (dailyNum) {
+            dailyNum.textContent = `Tag #${gameState.dayNumber}`;
+            dailyNum.classList.remove("hidden");
+          }
+          if (btnNewFree) btnNewFree.classList.add("hidden");
+        } else {
+          if (btnFree) btnFree.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-sky-600 text-white shadow";
+          if (btnDaily) btnDaily.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white";
+          if (badge) badge.textContent = "Freies Spiel • A–Z (ohne Ä/Ö/Ü/ß)";
+          if (dailyNum) dailyNum.classList.add("hidden");
+          if (btnNewFree) btnNewFree.classList.remove("hidden");
+        }
+
+        if (postGameBar) {
+          postGameBar.classList.toggle("hidden", gameState.status !== "won");
+        }
+
+        const iconOn = document.getElementById("icon-sound-on");
+        const iconOff = document.getElementById("icon-sound-off");
+        const toggleSound = document.getElementById("toggle-sound-modal");
+        const toggleUnknown = document.getElementById("toggle-allow-unknown");
+        const toggleAutoFill = document.getElementById("toggle-autofill-green");
+
+        if (iconOn) iconOn.classList.toggle("hidden", !settings.soundEnabled);
+        if (iconOff) iconOff.classList.toggle("hidden", settings.soundEnabled);
+        if (toggleSound) toggleSound.checked = Boolean(settings.soundEnabled);
+        if (toggleUnknown) toggleUnknown.checked = Boolean(settings.allowUnknown);
+        if (toggleAutoFill) toggleAutoFill.checked = Boolean(settings.autoFillGreen);
+      }
+
+      /**
+       * =====================================================================
+       * 7. SPIELABLAUF & EINGABELOGIK
+       * =====================================================================
+       */
+      function startDailyMode() {
+        clearTimeout(unlockFallbackTimer);
+        const today = getTodayInfo();
+        const saved = loadDailyState(today.key);
+
+        if (saved) {
+          const savedRow = typeof saved.currentRow === "number" ? saved.currentRow : saved.guesses.length;
+          const savedGuess = Array.isArray(saved.currentGuess) && saved.currentGuess.length === WORD_LENGTH
+            ? saved.currentGuess.map(ch => (ch && ch !== " " ? String(ch).toUpperCase() : ""))
+            : Array(WORD_LENGTH).fill("");
+
+          gameState = {
+            mode: "daily",
+            dayKey: today.key,
+            dayNumber: today.dayNumber,
+            secretWord: saved.secretWord,
+            guesses: saved.guesses,
+            evaluations: saved.evaluations,
+            currentRow: savedRow,
+            currentGuess: savedGuess,
+            status: saved.status || "playing",
+            isAnimating: false
+          };
+          prepareNextRow(true);
+        } else {
+          gameState = {
+            mode: "daily",
+            dayKey: today.key,
+            dayNumber: today.dayNumber,
+            secretWord: getDailyWord(today.key),
+            guesses: [],
+            evaluations: [],
+            currentRow: 0,
+            currentGuess: Array(WORD_LENGTH).fill(""),
+            status: "playing",
+            isAnimating: false
+          };
+          lockedLetters = Array(WORD_LENGTH).fill("");
+          saveDailyState();
+        }
+
+        renderBoardStatic();
+      }
+
+      function startFreeMode() {
+        clearTimeout(unlockFallbackTimer);
+        const prevSecret = gameState.secretWord;
+        gameState = {
+          mode: "free",
+          dayKey: "",
+          dayNumber: 0,
+          secretWord: getRandomWord(prevSecret),
+          guesses: [],
+          evaluations: [],
+          currentRow: 0,
+          currentGuess: Array(WORD_LENGTH).fill(""),
+          status: "playing",
+          isAnimating: false
+        };
+        lockedLetters = Array(WORD_LENGTH).fill("");
+        renderBoardStatic();
+      }
+
+      function handleChar(ch) {
+        if (gameState.status !== "playing" || gameState.isAnimating || gameState.currentRow >= MAX_ROWS) return;
+        const letter = String(ch || "").toUpperCase();
+        if (!/^[A-Z]$/.test(letter)) return;
+
+        let targetIdx = -1;
+        for (let i = 0; i < WORD_LENGTH; i++) {
+          if (!isPositionLocked(i) && gameState.currentGuess[i] === "") {
+            targetIdx = i;
+            break;
+          }
+        }
+        if (targetIdx === -1) return;
+
+        gameState.currentGuess[targetIdx] = letter;
+        sfx.keyPress();
+        renderBoardStatic();
+
+        const tile = document.getElementById(`tile-${gameState.currentRow}-${targetIdx}`);
+        if (tile) {
+          tile.classList.remove("tile-pop");
+          void tile.offsetWidth;
+          tile.classList.add("tile-pop");
+        }
+      }
+
+      function handleBackspace() {
+        if (gameState.status !== "playing" || gameState.isAnimating || gameState.currentRow >= MAX_ROWS) return;
+
+        let targetIdx = -1;
+        for (let i = WORD_LENGTH - 1; i >= 0; i--) {
+          if (!isPositionLocked(i) && gameState.currentGuess[i] !== "") {
+            targetIdx = i;
+            break;
+          }
+        }
+        if (targetIdx === -1) return;
+
+        gameState.currentGuess[targetIdx] = "";
+        sfx.backspace();
+        renderBoardStatic();
+      }
+
+      function triggerRowShake(rowIndex) {
+        const rowEl = document.getElementById(`row-${rowIndex}`);
+        if (!rowEl) return;
+        rowEl.classList.remove("row-shake");
+        void rowEl.offsetWidth;
+        rowEl.classList.add("row-shake");
+      }
+
+      function handleEnter() {
+        if (gameState.status !== "playing" || gameState.isAnimating || gameState.currentRow >= MAX_ROWS) return;
+
+        const rowIndex = gameState.currentRow;
+        const allFilled = gameState.currentGuess.every(c => c !== "");
+        if (!allFilled) {
+          sfx.error();
+          triggerRowShake(rowIndex);
+          showToast("Bitte 5 Buchstaben eingeben.", "error", 1800);
+          return;
+        }
+
+        const guess = gameState.currentGuess.join("");
+        if (!settings.allowUnknown && !ALLOWED_SET.has(guess)) {
+          sfx.error();
+          triggerRowShake(rowIndex);
+          showUnknownWordToast(guess);
+          return;
+        }
+
+        let evalResult;
+        try {
+          evalResult = evaluateGuess(guess, gameState.secretWord);
+        } catch (err) {
+          gameState.isAnimating = false;
+          showToast("Fehler bei der Auswertung.", "error", 2000);
+          return;
+        }
+
+        gameState.guesses.push(guess);
+        gameState.evaluations.push(evalResult);
+        gameState.isAnimating = true;
+
+        // Fallback-Timer stellt sicher, dass die Eingabe niemals hängen bleibt
+        clearTimeout(unlockFallbackTimer);
+        const totalAnimTime = (WORD_LENGTH - 1) * 180 + 540;
+        unlockFallbackTimer = setTimeout(() => {
+          gameState.isAnimating = false;
+        }, totalAnimTime + 600);
+
+        for (let c = 0; c < WORD_LENGTH; c++) {
+          const t = document.getElementById(`tile-${rowIndex}-${c}`);
+          if (t) t.classList.remove("tile-active-cursor");
+        }
+
+        for (let c = 0; c < WORD_LENGTH; c++) {
+          const tile = document.getElementById(`tile-${rowIndex}-${c}`);
+          const delayMs = c * 180;
+
+          setTimeout(() => {
+            sfx.flipTile(c);
+            if (!tile) return;
+            tile.classList.add("tile-flip");
+            setTimeout(() => {
+              tile.classList.remove("tile-empty", "tile-filled", "tile-locked-hint");
+              tile.classList.add(`tile-${evalResult[c]}`);
+            }, 250);
+          }, delayMs);
+        }
+
+        setTimeout(() => {
+          try {
+            const isWon = evalResult.every(state => state === "correct");
+            gameState.currentRow = gameState.guesses.length;
+            const isLost = !isWon && gameState.currentRow >= MAX_ROWS;
+
+            if (isWon) {
+              gameState.status = "won";
+              recordGameResult(true, gameState.currentRow);
+              sfx.win();
+
+              for (let c = 0; c < WORD_LENGTH; c++) {
+                const tile = document.getElementById(`tile-${rowIndex}-${c}`);
+                if (tile) setTimeout(() => tile.classList.add("tile-win"), c * 85);
+              }
+
+              const praise = ["Genial!", "Fantastisch!", "Stark gelöst!", "Super gemacht!", "Knapp & gut!", "Gerade noch geschafft!"];
+              showToast(praise[gameState.currentRow - 1] || "Gewonnen!", "success", 2500);
+
+              saveDailyState();
+              renderBoardStatic();
+              setTimeout(() => openStatsModal(true), 950);
+            } else if (isLost) {
+              gameState.status = "lost";
+              recordGameResult(false, MAX_ROWS);
+              sfx.lose();
+
+              saveDailyState();
+              renderBoardStatic();
+              openSolutionModal();
+            } else {
+              prepareNextRow(false);
+              saveDailyState();
+              renderBoardStatic();
+            }
+          } catch (e) {
+            renderBoardStatic();
+          } finally {
+            clearTimeout(unlockFallbackTimer);
+            gameState.isAnimating = false;
+          }
+        }, totalAnimTime);
+      }
+
+      function recordGameResult(won, attemptsCount) {
+        stats.played += 1;
+        if (won) {
+          stats.won += 1;
+          stats.currentStreak += 1;
+          if (stats.currentStreak > stats.maxStreak) {
+            stats.maxStreak = stats.currentStreak;
+          }
+          stats.distribution[attemptsCount] = (stats.distribution[attemptsCount] || 0) + 1;
+        } else {
+          stats.currentStreak = 0;
+        }
+        saveStats();
+      }
+
+      /**
+       * =====================================================================
+       * 8. LÖSUNGS-POP-UP, STATISTIK-MODAL & EMOJI-GRID TEILEN
+       * =====================================================================
+       */
+      function openSolutionModal() {
+        const modal = document.getElementById("modal-solution");
+        const tilesContainer = document.getElementById("modal-solution-tiles");
+        if (!modal || !tilesContainer) return;
+
+        tilesContainer.innerHTML = "";
+        for (const ch of gameState.secretWord) {
+          const tile = document.createElement("span");
+          tile.className =
+            "solution-tile w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl font-extrabold uppercase tracking-wider";
+          tile.textContent = ch;
+          tilesContainer.appendChild(tile);
+        }
+
+        modal.classList.remove("hidden");
+      }
+
+      function openStatsModal(showOutcome = false) {
+        const outcomeBox = document.getElementById("stats-outcome-box");
+        const outcomeTitle = document.getElementById("stats-outcome-title");
+        const secretWordEl = document.getElementById("stats-secret-word");
+
+        if (outcomeBox && outcomeTitle && secretWordEl) {
+          if (gameState.status !== "playing" || showOutcome) {
+            outcomeBox.classList.remove("hidden");
+            secretWordEl.textContent = gameState.secretWord;
+            if (gameState.status === "won") {
+              outcomeTitle.textContent = `Gelöst in ${gameState.guesses.length} von ${MAX_ROWS} Versuchen!`;
+              outcomeTitle.className = "text-sm font-bold text-emerald-400";
+              outcomeBox.className = "mt-4 p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-center";
+              secretWordEl.className = "font-extrabold text-emerald-200 tracking-widest text-base ml-1 px-2 py-0.5 rounded-lg bg-emerald-900/70";
+            } else if (gameState.status === "lost") {
+              outcomeTitle.textContent = "Leider nicht erraten";
+              outcomeTitle.className = "text-sm font-bold text-red-400";
+              outcomeBox.className = "mt-4 p-3.5 rounded-xl bg-red-950/60 border border-red-500/60 text-center";
+              secretWordEl.className = "font-extrabold text-white tracking-widest text-base ml-1 px-2.5 py-0.5 rounded-lg bg-red-600 border border-red-300/60";
+            } else {
+              outcomeBox.classList.add("hidden");
+            }
+          } else {
+            outcomeBox.classList.add("hidden");
+          }
+        }
+
+        const statPlayed = document.getElementById("stat-played");
+        const statWinPct = document.getElementById("stat-win-pct");
+        const statStreak = document.getElementById("stat-streak");
+        const statMaxStreak = document.getElementById("stat-max-streak");
+
+        if (statPlayed) statPlayed.textContent = String(stats.played);
+        if (statWinPct) {
+          const winPct = stats.played > 0 ? Math.round((stats.won / stats.played) * 100) : 0;
+          statWinPct.textContent = `${winPct}%`;
+        }
+        if (statStreak) statStreak.textContent = String(stats.currentStreak);
+        if (statMaxStreak) statMaxStreak.textContent = String(stats.maxStreak);
+
+        const distContainer = document.getElementById("guess-distribution");
+        if (distContainer) {
+          distContainer.innerHTML = "";
+          const values = Object.values(stats.distribution);
+          const maxVal = Math.max(1, ...values);
+          const lastWonAttempt = gameState.status === "won" ? gameState.guesses.length : -1;
+
+          for (let i = 1; i <= MAX_ROWS; i++) {
+            const count = stats.distribution[i] || 0;
+            const pct = Math.max(8, Math.round((count / maxVal) * 100));
+            const isHighlight = i === lastWonAttempt;
+
+            const row = document.createElement("div");
+            row.className = "flex items-center gap-2 text-xs";
+            row.innerHTML = `
+              <span class="w-4 font-bold text-slate-300 text-right">${i}</span>
+              <div class="flex-1 bg-slate-800/80 rounded-md overflow-hidden h-6 flex items-center">
+                <div class="h-full ${isHighlight ? "bg-emerald-500" : "bg-slate-600"} rounded-md flex items-center justify-end px-2 font-bold text-white transition-all duration-300" style="width: ${count === 0 ? 8 : pct}%">
+                  ${count}
+                </div>
+              </div>
+            `;
+            distContainer.appendChild(row);
+          }
+        }
+
+        const shareBtn = document.getElementById("btn-share");
+        if (shareBtn) {
+          shareBtn.classList.toggle("opacity-50", gameState.guesses.length === 0);
+          shareBtn.classList.toggle("pointer-events-none", gameState.guesses.length === 0);
+        }
+
+        const modal = document.getElementById("modal-stats");
+        if (modal) modal.classList.remove("hidden");
+      }
+
+      function buildShareText() {
+        const header =
+          gameState.mode === "daily"
+            ? `Wort-Mastermind #${gameState.dayNumber}`
+            : "Wort-Mastermind (Freies Spiel)";
+        const score =
+          gameState.status === "won"
+            ? `${gameState.guesses.length}/${MAX_ROWS}`
+            : gameState.status === "lost"
+            ? `X/${MAX_ROWS}`
+            : `${gameState.guesses.length}/${MAX_ROWS}*`;
+
+        const emojiMap = { correct: "🟩", present: "🟨", absent: "⬛" };
+        const gridLines = gameState.evaluations.map(row => row.map(s => emojiMap[s] || "⬛").join(""));
+        return `${header} – ${score}\n\n${gridLines.join("\n")}`;
+      }
+
+      function copyResultToClipboard() {
+        if (gameState.guesses.length === 0) return;
+        const text = buildShareText();
+
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+
+        let copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (e) {
+          copied = false;
+        }
+        document.body.removeChild(textarea);
+
+        if (copied) {
+          showToast("Ergebnis in die Zwischenablage kopiert!", "success", 2200);
+        } else {
+          showToast("Kopieren leider nicht möglich.", "error", 2000);
+        }
+      }
+
+      /**
+       * =====================================================================
+       * 9. EVENT LISTENER & INITIALISIERUNG
+       * =====================================================================
+       */
+      function bindEvent(id, event, handler) {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener(event, handler);
+      }
+
+      function setupEventListeners() {
+        const keyboard = document.getElementById("keyboard");
+        if (keyboard) {
+          keyboard.addEventListener("click", e => {
+            const btn = e.target.closest("button[data-key]");
+            if (!btn) return;
+            const key = btn.getAttribute("data-key");
+            if (key === "ENTER") handleEnter();
+            else if (key === "BACKSPACE") handleBackspace();
+            else if (/^[A-Z]$/.test(key)) handleChar(key);
+          });
+        }
+
+        document.addEventListener("keydown", e => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+          const solutionModal = document.getElementById("modal-solution");
+          if (solutionModal && !solutionModal.classList.contains("hidden")) {
+            // Lösungs-Pop-up blockiert Escape und Tastatureingaben – nur per Button schließbar
+            return;
+          }
+
+          const openModals = document.querySelectorAll(
+            "#modal-help:not(.hidden), #modal-stats:not(.hidden), #modal-settings:not(.hidden)"
+          );
+          if (openModals.length > 0) {
+            if (e.key === "Escape") openModals.forEach(m => m.classList.add("hidden"));
+            return;
+          }
+
+          if (e.key === "Enter") {
+            e.preventDefault();
+            handleEnter();
+          } else if (e.key === "Backspace" || e.key === "Delete") {
+            e.preventDefault();
+            handleBackspace();
+          } else {
+            const upper = e.key.toUpperCase();
+            if (/^[A-Z]$/.test(upper)) {
+              handleChar(upper);
+            } else if (upper === "Ä") {
+              handleChar("A");
+              handleChar("E");
+            } else if (upper === "Ö") {
+              handleChar("O");
+              handleChar("E");
+            } else if (upper === "Ü") {
+              handleChar("U");
+              handleChar("E");
+            } else if (e.key === "ß") {
+              handleChar("S");
+              handleChar("S");
+            }
+          }
+        });
+
+        bindEvent("mode-daily", "click", () => {
+          if (gameState.mode === "daily") return;
+          startDailyMode();
+          showToast("Modus: Tageswort", "info", 1500);
+        });
+
+        bindEvent("mode-free", "click", () => {
+          if (gameState.mode === "free") return;
+          startFreeMode();
+          showToast("Modus: Freies Spiel", "info", 1500);
+        });
+
+        bindEvent("btn-new-free", "click", () => {
+          startFreeMode();
+          showToast("Neues Zufallswort geladen!", "info", 1500);
+        });
+
+        bindEvent("btn-open-results", "click", () => openStatsModal(true));
+        bindEvent("btn-play-again-bar", "click", () => {
+          startFreeMode();
+          showToast("Neues Freies Spiel gestartet!", "info", 1500);
+        });
+
+        bindEvent("btn-banner-new-word", "click", () => {
+          startFreeMode();
+          showToast("Neues Zufallswort geladen!", "info", 1500);
+        });
+
+        bindEvent("btn-banner-stats", "click", () => openStatsModal(true));
+
+        bindEvent("btn-solution-to-stats", "click", () => {
+          const modal = document.getElementById("modal-solution");
+          if (modal) modal.classList.add("hidden");
+          openStatsModal(true);
+        });
+
+        bindEvent("btn-help", "click", () => {
+          const modal = document.getElementById("modal-help");
+          if (modal) modal.classList.remove("hidden");
+        });
+
+        bindEvent("btn-stats", "click", () => openStatsModal(false));
+
+        bindEvent("btn-settings", "click", () => {
+          const modal = document.getElementById("modal-settings");
+          if (modal) modal.classList.remove("hidden");
+        });
+
+        bindEvent("btn-sound", "click", () => {
+          settings.soundEnabled = !settings.soundEnabled;
+          sfx.enabled = settings.soundEnabled;
+          saveSettings();
+          updateHeaderAndControls();
+          if (settings.soundEnabled) sfx.keyPress();
+        });
+
+        bindEvent("toggle-sound-modal", "change", e => {
+          settings.soundEnabled = Boolean(e.target.checked);
+          sfx.enabled = settings.soundEnabled;
+          saveSettings();
+          updateHeaderAndControls();
+          if (settings.soundEnabled) sfx.keyPress();
+        });
+
+        bindEvent("toggle-allow-unknown", "change", e => {
+          settings.allowUnknown = Boolean(e.target.checked);
+          saveSettings();
+          showToast(
+            settings.allowUnknown
+              ? "Freie 5-Buchstaben-Wörter erlaubt"
+              : "Nur Wörter aus dem Wörterbuch erlaubt",
+            "info",
+            2000
+          );
+        });
+
+        bindEvent("toggle-autofill-green", "change", e => {
+          settings.autoFillGreen = Boolean(e.target.checked);
+          saveSettings();
+          prepareNextRow(true);
+          saveDailyState();
+          renderBoardStatic();
+          showToast(
+            settings.autoFillGreen
+              ? "Grüne Buchstaben werden übernommen"
+              : "Freie Eingabe ohne Vorgabe aktiv",
+            "info",
+            2000
+          );
+        });
+
+        bindEvent("btn-share", "click", copyResultToClipboard);
+
+        bindEvent("btn-modal-next-game", "click", () => {
+          const modal = document.getElementById("modal-stats");
+          if (modal) modal.classList.add("hidden");
+          startFreeMode();
+          showToast("Neues Freies Spiel gestartet!", "info", 1500);
+        });
+
+        document.querySelectorAll(".close-modal").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const parent = btn.closest(".fixed");
+            if (parent) parent.classList.add("hidden");
+          });
+        });
+
+        ["modal-help", "modal-stats", "modal-settings"].forEach(modalId => {
+          const modal = document.getElementById(modalId);
+          if (modal) {
+            modal.addEventListener("click", e => {
+              if (e.target === modal) modal.classList.add("hidden");
+            });
+          }
+        });
+      }
+
+      function init() {
+        loadPersistedData();
+        buildBoardDOM();
+        setupEventListeners();
+
+        const wordCountInfo = document.getElementById("word-count-info");
+        if (wordCountInfo) {
+          wordCountInfo.textContent =
+            `Aktiv: ${TARGET_WORDS.length} Lösungswörter & ${ALLOWED_SET.size} akzeptierte Ratewörter (Version ${WORDLIST_VERSION}).`;
+        }
+
+        startDailyMode();
+      }
+
+      init();
+    });
+  </script>
+</body>
+</html>
