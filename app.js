@@ -1,5 +1,5 @@
 const MAX_ROWS = 6;
-const STORAGE_PREFIX = "wort_mastermind_v13_";
+const STORAGE_PREFIX = "wort_mastermind_v14_";
 
 const DEFAULT_SETTINGS = {
   wordLength: 5,
@@ -9,9 +9,19 @@ const DEFAULT_SETTINGS = {
   sound: true
 };
 
+const FALLBACK_DICT = {
+  version: "fallback",
+  excluded: ["ADIEU", "KALBE", "GEEIN", "AARAU"],
+  lengths: {
+    "4": { targets: ["AUTO", "BAUM", "BROT", "HAUS", "WORT", "BILD", "HAND", "TIER"], guesses: ["KALT", "WARM", "LAND", "WALD"] },
+    "5": { targets: ["HEUTE", "KRUME", "RAUTE", "TIERE", "SZENE", "NEBEL", "ABEND", "APFEL", "BLUME", "STEIN"], guesses: ["TASTE", "LAUBE", "PENNE", "WONNE", "KINNE", "TAGEN", "MEINE"] },
+    "6": { targets: ["GARTEN", "WASSER", "WINTER", "SOMMER", "SCHULE", "BRUDER", "FREUND"], guesses: ["BALKON", "DECKEL", "KOFFER"] }
+  }
+};
+
 const state = {
   settings: { ...DEFAULT_SETTINGS },
-  dictVersion: "loading",
+  dictVersion: "fallback",
   dict: { 4: { targets: [], allowed: new Set() }, 5: { targets: [], allowed: new Set() }, 6: { targets: [], allowed: new Set() } },
   mode: "daily",
   targetWord: "",
@@ -21,7 +31,7 @@ const state = {
   lockedLetters: [],
   keyStatus: {},
   keyMinCount: {},
-  status: "playing", // "playing" | "won" | "lost"
+  status: "playing",
   isAnimating: false,
   lastInvalidWord: ""
 };
@@ -29,7 +39,6 @@ const state = {
 let audioCtx = null;
 let toastTimer = null;
 
-// --- Storage helpers ---
 function readJSON(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -47,7 +56,6 @@ function writeJSON(key, value) {
   }
 }
 
-// --- Normalization ---
 function normalizeWord(word, useUmlauts) {
   let w = String(word || "").trim().toUpperCase();
   if (!useUmlauts) {
@@ -65,7 +73,6 @@ function getAllowedRegex(useUmlauts, len) {
   return new RegExp(`^[${chars}]{${len}}$`);
 }
 
-// --- Deterministic Daily Seed (FNV-1a + Mulberry32) ---
 function fnv1a(str) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < str.length; i++) {
@@ -96,48 +103,23 @@ function getTodayInfo() {
   return { key: `${y}-${m}-${d}`, dayNum };
 }
 
-// --- Dictionary loading ---
-async function loadDictionary() {
-  try {
-    const res = await fetch("./words-de.json");
-    const json = await res.json();
-    state.dictVersion = json.version || "custom";
-    writeJSON(`${STORAGE_PREFIX}dict_cache`, json);
-    buildActiveDictionary(json);
-  } catch {
-    const cached = readJSON(`${STORAGE_PREFIX}dict_cache`, null);
-    if (cached) {
-      state.dictVersion = `${cached.version} (offline)`;
-      buildActiveDictionary(cached);
-    } else {
-      state.dictVersion = "fallback";
-      buildActiveDictionary({
-        version: "fallback",
-        excluded: [],
-        lengths: {
-          "4": { targets: ["AUTO", "BAUM", "BROT", "HAUS", "WORT"], guesses: [] },
-          "5": { targets: ["HEUTE", "KRUME", "RAUTE", "TIERE", "SZENE", "NEBEL"], guesses: [] },
-          "6": { targets: ["GARTEN", "WASSER", "WINTER", "SOMMER", "SCHULE"], guesses: [] }
-        }
-      });
-    }
-  }
-  updateDictInfo();
-}
-
 function buildActiveDictionary(json) {
   const useUmlauts = state.settings.useUmlauts;
   const excluded = new Set((json.excluded || []).map((w) => normalizeWord(w, useUmlauts)));
 
   [4, 5, 6].forEach((len) => {
-    const block = json.lengths?.[String(len)] || { targets: [], guesses: [] };
+    const block = (json.lengths && json.lengths[String(len)]) || FALLBACK_DICT.lengths[String(len)];
     const re = getAllowedRegex(useUmlauts, len);
 
-    const targets = [...new Set(
+    let targets = [...new Set(
       (block.targets || [])
         .map((w) => normalizeWord(w, useUmlauts))
         .filter((w) => re.test(w) && !excluded.has(w))
     )];
+
+    if (targets.length === 0) {
+      targets = FALLBACK_DICT.lengths[String(len)].targets.slice();
+    }
 
     const allowed = new Set(targets);
     (block.guesses || []).forEach((w) => {
@@ -149,6 +131,30 @@ function buildActiveDictionary(json) {
   });
 }
 
+async function loadDictionary() {
+  try {
+    const res = await fetch("./words-de.json");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const json = await res.json();
+    state.dictVersion = json.version || "custom";
+    writeJSON(`${STORAGE_PREFIX}dict_cache`, json);
+    buildActiveDictionary(json);
+    updateDictInfo();
+    return true;
+  } catch {
+    const cached = readJSON(`${STORAGE_PREFIX}dict_cache`, null);
+    if (cached) {
+      state.dictVersion = `${cached.version} (offline)`;
+      buildActiveDictionary(cached);
+    } else {
+      state.dictVersion = "fallback (lokal)";
+      buildActiveDictionary(FALLBACK_DICT);
+    }
+    updateDictInfo();
+    return false;
+  }
+}
+
 function updateDictInfo() {
   const len = state.settings.wordLength;
   const d = state.dict[len];
@@ -158,12 +164,10 @@ function updateDictInfo() {
   }
 }
 
-// --- Two-pass evaluation + double letter tracking ---
 function evaluateGuess(guess, target) {
   const len = target.length;
   const result = new Array(len).fill("absent");
   const counts = {};
-
   for (const ch of target) counts[ch] = (counts[ch] || 0) + 1;
 
   for (let i = 0; i < len; i++) {
@@ -172,14 +176,12 @@ function evaluateGuess(guess, target) {
       counts[guess[i]]--;
     }
   }
-
   for (let i = 0; i < len; i++) {
     if (result[i] !== "correct" && counts[guess[i]] > 0) {
       result[i] = "present";
       counts[guess[i]]--;
     }
   }
-
   return result;
 }
 
@@ -197,21 +199,13 @@ function recomputeKeyboardAndLocks() {
     for (let i = 0; i < len; i++) {
       const ch = guess[i];
       const st = ev[i];
-      if (!status[ch] || rank[st] > rank[status[ch]]) {
-        status[ch] = st;
-      }
-      if (st === "correct") {
-        locked[i] = ch;
-      }
-      if (st === "correct" || st === "present") {
-        rowHits[ch] = (rowHits[ch] || 0) + 1;
-      }
+      if (!status[ch] || rank[st] > rank[status[ch]]) status[ch] = st;
+      if (st === "correct") locked[i] = ch;
+      if (st === "correct" || st === "present") rowHits[ch] = (rowHits[ch] || 0) + 1;
     }
 
     Object.entries(rowHits).forEach(([ch, cnt]) => {
-      if (!minCount[ch] || cnt > minCount[ch]) {
-        minCount[ch] = cnt;
-      }
+      if (!minCount[ch] || cnt > minCount[ch]) minCount[ch] = cnt;
     });
   });
 
@@ -233,7 +227,6 @@ function isPositionLocked(idx) {
   return state.settings.autoFillGreen && Boolean(state.lockedLetters[idx]);
 }
 
-// --- Sound ---
 function playBeep(freq = 440, duration = 0.08, type = "sine") {
   if (!state.settings.sound) return;
   try {
@@ -252,7 +245,6 @@ function playBeep(freq = 440, duration = 0.08, type = "sine") {
   }
 }
 
-// --- UI Rendering ---
 function buildBoardDOM() {
   const board = document.getElementById("board");
   const len = state.settings.wordLength;
@@ -315,6 +307,7 @@ function buildKeyboardDOM() {
     rowEl.className = "kb-row";
     rowKeys.forEach((key) => {
       const btn = document.createElement("button");
+      btn.type = "button";
       btn.className = "key";
       btn.dataset.key = key;
       if (key === "ENTER") {
@@ -406,7 +399,6 @@ function showToast(msg, showAllowAction = false) {
   toastTimer = setTimeout(() => toast.classList.add("hidden"), showAllowAction ? 4500 : 2200);
 }
 
-// --- Input handlers ---
 function onKeyPress(key) {
   if (state.status !== "playing" || state.isAnimating) return;
   if (key === "ENTER") handleEnter();
@@ -503,7 +495,6 @@ function handleEnter() {
   }
 }
 
-// --- Stats (separate bucket per word length) ---
 function getStatsKey() {
   return `${STORAGE_PREFIX}stats_len${state.settings.wordLength}`;
 }
@@ -548,7 +539,6 @@ function openStatsModal() {
   openModal("modal-stats");
 }
 
-// --- Game lifecycle ---
 function getDailyKey() {
   const { key } = getTodayInfo();
   const um = state.settings.useUmlauts ? "u" : "a";
@@ -614,7 +604,6 @@ function startGame(mode) {
   renderFooterState();
 }
 
-// --- Modals ---
 function openModal(id) {
   document.getElementById(id).classList.remove("hidden");
 }
@@ -623,7 +612,6 @@ function closeModal(id) {
   document.getElementById(id).classList.add("hidden");
 }
 
-// --- Events ---
 function bindEvents() {
   document.getElementById("btn-help").addEventListener("click", () => openModal("modal-help"));
   document.getElementById("btn-stats").addEventListener("click", () => openStatsModal());
@@ -663,7 +651,6 @@ function bindEvents() {
     btn.addEventListener("click", () => closeModal(btn.dataset.close));
   });
 
-  // Wortlänge umschalten
   document.querySelectorAll("#length-selector .seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const len = Number(btn.dataset.len);
@@ -678,12 +665,11 @@ function bindEvents() {
     });
   });
 
-  // Umlaute umschalten
   document.getElementById("opt-umlauts").addEventListener("change", (e) => {
     state.settings.useUmlauts = e.target.checked;
     writeJSON(`${STORAGE_PREFIX}settings`, state.settings);
     const cached = readJSON(`${STORAGE_PREFIX}dict_cache`, null);
-    if (cached) buildActiveDictionary(cached);
+    buildActiveDictionary(cached || FALLBACK_DICT);
     updateDictInfo();
     startGame(state.mode);
   });
@@ -702,14 +688,13 @@ function bindEvents() {
     writeJSON(`${STORAGE_PREFIX}settings`, state.settings);
   });
 
-  // Physische Tastatur
   window.addEventListener("keydown", (e) => {
     if (!document.getElementById("modal-solution").classList.contains("hidden")) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Enter") onKeyPress("ENTER");
     else if (e.key === "Backspace") onKeyPress("BACK");
     else if (e.key.length === 1) {
-      let ch = e.key.toUpperCase();
+      const ch = e.key.toUpperCase();
       if (!state.settings.useUmlauts) {
         if (ch === "Ä") { handleChar("A"); handleChar("E"); return; }
         if (ch === "Ö") { handleChar("O"); handleChar("E"); return; }
@@ -723,8 +708,7 @@ function bindEvents() {
   });
 }
 
-// --- Boot ---
-async function init() {
+function init() {
   state.settings = { ...DEFAULT_SETTINGS, ...readJSON(`${STORAGE_PREFIX}settings`, {}) };
   document.getElementById("opt-umlauts").checked = state.settings.useUmlauts;
   document.getElementById("opt-autofill").checked = state.settings.autoFillGreen;
@@ -733,11 +717,19 @@ async function init() {
     b.classList.toggle("active", Number(b.dataset.len) === state.settings.wordLength)
   );
 
+  // Sofort mit Fallback-Wortliste rendern, damit Tastatur & Board niemals blockieren
+  buildActiveDictionary(FALLBACK_DICT);
   bindEvents();
-  await loadDictionary();
   startGame("daily");
 
-  if ("serviceWorker" in navigator) {
+  // Externe words-de.json im Hintergrund nachladen und nahtlos übernehmen
+  loadDictionary().then((loaded) => {
+    if (loaded && state.guesses.length === 0) {
+      startGame(state.mode);
+    }
+  });
+
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
 }

@@ -12,22 +12,22 @@
   <div id="app">
     <header class="topbar">
       <div class="icon-group">
-        <button id="btn-help" class="icon-btn" aria-label="Anleitung">?</button>
-        <button id="btn-sound" class="icon-btn" aria-label="Sound umschalten">🔊</button>
+        <button id="btn-help" class="icon-btn" type="button" aria-label="Anleitung">?</button>
+        <button id="btn-sound" class="icon-btn" type="button" aria-label="Sound umschalten">🔊</button>
       </div>
       <div class="title-wrap">
         <h1>WORT-MASTERMIND</h1>
         <p id="subtitle">Tageswort • 5 Buchstaben • A–Z</p>
       </div>
       <div class="icon-group">
-        <button id="btn-stats" class="icon-btn" aria-label="Statistik">📊</button>
-        <button id="btn-settings" class="icon-btn" aria-label="Einstellungen">⚙️</button>
+        <button id="btn-stats" class="icon-btn" type="button" aria-label="Statistik">📊</button>
+        <button id="btn-settings" class="icon-btn" type="button" aria-label="Einstellungen">⚙️</button>
       </div>
     </header>
 
     <section class="mode-bar">
-      <button id="btn-mode-daily" class="mode-btn active">Tageswort</button>
-      <button id="btn-mode-free" class="mode-btn">Freies Spiel</button>
+      <button id="btn-mode-daily" class="mode-btn active" type="button">Tageswort</button>
+      <button id="btn-mode-free" class="mode-btn" type="button">Freies Spiel</button>
       <span id="badge-info" class="badge">#--</span>
     </section>
 
@@ -37,16 +37,16 @@
 
     <footer id="footer" class="footer">
       <div id="post-game-bar" class="post-game-bar hidden">
-        <button id="btn-post-stats" class="btn btn-secondary">Statistik ansehen</button>
-        <button id="btn-post-new" class="btn btn-primary">Neues Wort ↻</button>
+        <button id="btn-post-stats" class="btn btn-secondary" type="button">Statistik ansehen</button>
+        <button id="btn-post-new" class="btn btn-primary" type="button">Neues Wort ↻</button>
       </div>
 
       <div id="solution-banner" class="solution-banner hidden">
         <div class="solution-banner-label">Richtiges Lösungswort</div>
         <div id="solution-banner-tiles" class="solution-tiles"></div>
         <div class="solution-banner-actions">
-          <button id="btn-banner-stats" class="btn btn-secondary">Statistik</button>
-          <button id="btn-banner-new" class="btn btn-primary">Neues Wort ↻</button>
+          <button id="btn-banner-stats" class="btn btn-secondary" type="button">Statistik</button>
+          <button id="btn-banner-new" class="btn btn-primary" type="button">Neues Wort ↻</button>
         </div>
       </div>
 
@@ -57,7 +57,7 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden" role="status" aria-live="assertive">
     <span id="toast-text"></span>
-    <button id="btn-toast-allow" class="toast-action hidden">Freie Wörter erlauben & übernehmen</button>
+    <button id="btn-toast-allow" class="toast-action hidden" type="button">Freie Wörter erlauben & übernehmen</button>
   </div>
 
   <!-- Pop-up: Lösung bei Niederlage (nur per Button schließbar) -->
@@ -65,7 +65,7 @@
     <div class="modal-card modal-card-danger">
       <h2>Schade! Das richtige Wort war:</h2>
       <div id="modal-solution-tiles" class="solution-tiles"></div>
-      <button id="btn-solution-to-stats" class="btn btn-primary w-full">Weiter zur Statistik</button>
+      <button id="btn-solution-to-stats" class="btn btn-primary w-full" type="button">Weiter zur Statistik</button>
     </div>
   </div>
 
@@ -74,7 +74,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <h2>Spielanleitung</h2>
-        <button class="icon-btn modal-close" data-close="modal-help">✕</button>
+        <button class="icon-btn modal-close" type="button" data-close="modal-help">✕</button>
       </div>
       <p>Errate das gesuchte deutsche Wort in 6 Versuchen.</p>
       <ul class="help-list">
@@ -92,7 +92,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <h2>Einstellungen</h2>
-        <button class="icon-btn modal-close" data-close="modal-settings">✕</button>
+        <button class="icon-btn modal-close" type="button" data-close="modal-settings">✕</button>
       </div>
 
       <div class="setting-row">
@@ -101,9 +101,9 @@
           <div class="muted">Gilt für Tageswort & Freies Spiel</div>
         </div>
         <div class="seg-group" id="length-selector">
-          <button class="seg-btn" data-len="4">4</button>
-          <button class="seg-btn active" data-len="5">5</button>
-          <button class="seg-btn" data-len="6">6</button>
+          <button class="seg-btn" type="button" data-len="4">4</button>
+          <button class="seg-btn active" type="button" data-len="5">5</button>
+          <button class="seg-btn" type="button" data-len="6">6</button>
         </div>
       </div>
 
@@ -140,7 +140,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <h2>Statistik</h2>
-        <button class="icon-btn modal-close" data-close="modal-stats">✕</button>
+        <button class="icon-btn modal-close" type="button" data-close="modal-stats">✕</button>
       </div>
       <div class="muted" id="stats-scope-label">Wortlänge 5</div>
       <div class="stats-grid">
@@ -150,9 +150,10 @@
         <div class="stat-box"><strong id="stat-max">0</strong><span>Rekord</span></div>
       </div>
       <div id="stats-dist" class="stats-dist"></div>
-      <button id="btn-stats-new-game" class="btn btn-primary w-full">Neues Freies Spiel</button>
+      <button id="btn-stats-new-game" class="btn btn-primary w-full" type="button">Neues Freies Spiel</button>
     </div>
   </div>
-<script src="./app.js" defer></script>
+
+  <script src="./app.js" defer></script>
 </body>
 </html>
