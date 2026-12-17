@@ -1,0 +1,20 @@
+{
+  "name": "Wort-Mastermind",
+  "short_name": "Mastermind",
+  "description": "Deutsches Wort-Deduktionsspiel mit Tageswort, variablem Raster und Umlaut-Option.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%230f172a'/%3E%3Crect x='24' y='24' width='64' height='64' rx='14' fill='%2310b981'/%3E%3Crect x='104' y='24' width='64' height='64' rx='14' fill='%23f59e0b'/%3E%3Crect x='24' y='104' width='64' height='64' rx='14' fill='%23334155'/%3E%3Crect x='104' y='104' width='64' height='64' rx='14' fill='%2310b981'/%3E%3Ctext x='56' y='69' font-family='sans-serif' font-size='40' font-weight='800' fill='white' text-anchor='middle'%3EW%3C/text%3E%3Ctext x='136' y='69' font-family='sans-serif' font-size='40' font-weight='800' fill='white' text-anchor='middle'%3EO%3C/text%3E%3Ctext x='56' y='149' font-family='sans-serif' font-size='40' font-weight='800' fill='white' text-anchor='middle'%3ER%3C/text%3E%3Ctext x='136' y='149' font-family='sans-serif' font-size='40' font-weight='800' fill='white' text-anchor='middle'%3ET%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
