@@ -39,7 +39,6 @@ const state = {
 let audioCtx = null;
 let toastTimer = null;
 let keyboardDelegated = false;
-let lastTouchKeyTime = 0;
 
 function readJSON(key, fallback) {
   try {
@@ -328,18 +327,14 @@ function buildKeyboardDOM() {
 
   if (!keyboardDelegated) {
     keyboardDelegated = true;
-    kb.addEventListener("pointerup", (e) => {
-      const btn = e.target.closest(".key");
-      if (!btn || !btn.dataset.key) return;
-      e.preventDefault();
-      lastTouchKeyTime = Date.now();
-      onKeyPress(btn.dataset.key);
-    });
     kb.addEventListener("click", (e) => {
-      const btn = e.target.closest(".key");
-      if (!btn || !btn.dataset.key) return;
-      if (Date.now() - lastTouchKeyTime < 450) return;
-      onKeyPress(btn.dataset.key);
+      const btn = e.target.closest("[data-key]");
+      if (!btn) return;
+      const key = btn.getAttribute("data-key");
+      if (!key) return;
+      if (state.status !== "playing") state.status = "playing";
+      state.isAnimating = false;
+      onKeyPress(key);
     });
   }
 

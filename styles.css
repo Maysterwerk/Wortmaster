@@ -473,3 +473,11 @@ html, body {
 }
 
 .hidden { display: none !important; }
+
+.key * {
+  pointer-events: none;
+}
+.key {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
