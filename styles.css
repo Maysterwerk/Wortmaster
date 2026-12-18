@@ -165,7 +165,8 @@ html, body {
 .tile.absent { background: var(--absent); border-color: var(--absent); color: #cbd5e1; }
 
 .tile.flip {
-  animation: flipIn 0.36s ease;
+  animation: flipIn 0.36s ease both;
+  animation-delay: calc(var(--flip-index, 0) * 90ms);
 }
 
 @keyframes flipIn {
@@ -441,11 +442,25 @@ html, body {
 
 .stat-box {
   background: var(--bg);
+  border: 1px solid var(--surface-2);
   border-radius: 10px;
   padding: 10px 4px;
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
+
+.stat-box:nth-child(1) { border-top: 3px solid #38bdf8; }
+.stat-box:nth-child(1) strong { color: #7dd3fc; }
+
+.stat-box:nth-child(2) { border-top: 3px solid #10b981; }
+.stat-box:nth-child(2) strong { color: #6ee7b7; }
+
+.stat-box:nth-child(3) { border-top: 3px solid #f59e0b; }
+.stat-box:nth-child(3) strong { color: #fcd34d; }
+
+.stat-box:nth-child(4) { border-top: 3px solid #a855f7; }
+.stat-box:nth-child(4) strong { color: #d8b4fe; }
 
 .stat-box strong { font-size: 1.25rem; }
 .stat-box span { font-size: 0.7rem; color: var(--muted); }
@@ -453,14 +468,22 @@ html, body {
 .stats-dist {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .dist-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 18px 1fr;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 0.78rem;
+}
+
+.dist-track {
+  background: var(--bg);
+  border-radius: 6px;
+  overflow: hidden;
+  padding: 2px;
 }
 
 .dist-bar {
@@ -468,10 +491,18 @@ html, body {
   color: #052e16;
   font-weight: 800;
   border-radius: 4px;
-  padding: 2px 6px;
-  min-width: 24px;
+  padding: 2px 7px;
+  min-width: 26px;
   text-align: right;
+  transition: width 0.25s ease;
 }
+
+.dist-bar-1 { background: linear-gradient(90deg, #10b981, #34d399); color: #052e16; }
+.dist-bar-2 { background: linear-gradient(90deg, #06b6d4, #38bdf8); color: #082f49; }
+.dist-bar-3 { background: linear-gradient(90deg, #6366f1, #818cf8); color: #eef2ff; }
+.dist-bar-4 { background: linear-gradient(90deg, #a855f7, #c084fc); color: #faf5ff; }
+.dist-bar-5 { background: linear-gradient(90deg, #f59e0b, #fbbf24); color: #451a03; }
+.dist-bar-6 { background: linear-gradient(90deg, #f97316, #fb7185); color: #fff1f2; }
 
 .hidden { display: none !important; }
 

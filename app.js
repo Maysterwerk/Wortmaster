@@ -134,7 +134,7 @@ function buildActiveDictionary(json) {
 
 async function loadDictionary() {
   try {
-    const res = await fetch("./words-de.json");
+    const res = await fetch(`./words-de.json?v=${encodeURIComponent(STORAGE_PREFIX)}`);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const json = await res.json();
     state.dictVersion = json.version || "custom";
@@ -467,6 +467,9 @@ function handleEnter() {
 
   const rowIdx = state.guesses.length;
   const evaluation = evaluateGuess(guess, state.targetWord);
+  const staggerMs = 90;
+  const flipDurationMs = 360;
+  const totalFlipMs = Math.max(0, len - 1) * staggerMs + flipDurationMs;
   state.isAnimating = true;
 
   try {
@@ -476,7 +479,12 @@ function handleEnter() {
 
     for (let c = 0; c < len; c++) {
       const tile = document.getElementById(`tile-${rowIdx}-${c}`);
-      if (tile) tile.classList.add("flip");
+      if (tile) {
+        tile.style.setProperty("--flip-index", String(c));
+        tile.classList.remove("flip");
+        void tile.offsetWidth;
+        tile.classList.add("flip");
+      }
     }
 
     const won = guess === state.targetWord;
@@ -504,14 +512,14 @@ function handleEnter() {
       setTimeout(() => {
         renderSolutionTiles("modal-solution-tiles");
         openModal("modal-solution");
-      }, 380);
+      }, totalFlipMs + 40);
     } else if (won) {
       setTimeout(() => openStatsModal(), 480);
     }
   } finally {
     setTimeout(() => {
       state.isAnimating = false;
-    }, 360);
+    }, totalFlipMs);
   }
 }
 
@@ -551,8 +559,9 @@ function openStatsModal() {
   s.dist.forEach((val, idx) => {
     const row = document.createElement("div");
     row.className = "dist-row";
-    const pct = Math.max(8, Math.round((val / maxVal) * 100));
-    row.innerHTML = `<span>${idx + 1}</span><div class="dist-bar" style="width:${pct}%">${val}</div>`;
+    const pct = val > 0 ? Math.max(12, Math.round((val / maxVal) * 100)) : 8;
+    const barClass = `dist-bar dist-bar-${idx + 1}`;
+    row.innerHTML = `<span>${idx + 1}</span><div class="dist-track"><div class="${barClass}" style="width:${pct}%">${val}</div></div>`;
     distEl.appendChild(row);
   });
 
