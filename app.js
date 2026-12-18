@@ -422,11 +422,17 @@ function onKeyPress(key) {
 
 function handleChar(ch) {
   const len = state.settings.wordLength;
-  const idx = state.currentGuess.findIndex((c, i) => !c && !isPositionLocked(i));
-  if (idx === -1 || idx >= len) return;
-  state.currentGuess[idx] = ch;
-  playBeep(520, 0.04);
-  renderBoard();
+  if (!Array.isArray(state.currentGuess) || state.currentGuess.length !== len) {
+    state.currentGuess = new Array(len).fill("");
+  }
+  for (let i = 0; i < len; i++) {
+    if (!state.currentGuess[i] && !isPositionLocked(i)) {
+      state.currentGuess[i] = ch;
+      playBeep(520, 0.04);
+      renderBoard();
+      return;
+    }
+  }
 }
 
 function handleBackspace() {
