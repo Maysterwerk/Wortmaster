@@ -165,14 +165,24 @@ html, body {
 .tile.absent { background: var(--absent); border-color: var(--absent); color: #cbd5e1; }
 
 .tile.flip {
-  animation: flipIn 0.36s ease both;
-  animation-delay: calc(var(--flip-index, 0) * 90ms);
+  animation: flipTile 0.46s ease-in-out both;
+  animation-delay: calc(var(--flip-index, 0) * 140ms);
+  transform-style: preserve-3d;
 }
 
-@keyframes flipIn {
-  0% { transform: scaleY(1); }
-  50% { transform: scaleY(0.1); }
-  100% { transform: scaleY(1); }
+@keyframes flipTile {
+  0% {
+    transform: perspective(600px) rotateX(0deg);
+  }
+  49% {
+    transform: perspective(600px) rotateX(90deg);
+  }
+  50% {
+    transform: perspective(600px) rotateX(90deg);
+  }
+  100% {
+    transform: perspective(600px) rotateX(0deg);
+  }
 }
 
 .footer {

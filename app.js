@@ -301,14 +301,17 @@ function buildBoardDOM() {
   }
 }
 
-function renderBoard() {
+function renderBoard(skipRow = -1) {
   const len = state.settings.wordLength;
   const activeRow = state.guesses.length;
 
   for (let r = 0; r < MAX_ROWS; r++) {
+    if (r === skipRow) continue;
     for (let c = 0; c < len; c++) {
       const tile = document.getElementById(`tile-${r}-${c}`);
       if (!tile) continue;
+      const keepFlip = tile.classList.contains("flip");
+      const flipDelay = tile.style.getPropertyValue("--flip-index");
       tile.className = "tile";
       tile.textContent = "";
 
@@ -320,6 +323,11 @@ function renderBoard() {
         tile.textContent = ch;
         if (ch && isPositionLocked(c)) tile.classList.add("locked");
         else if (ch) tile.classList.add("filled");
+      }
+
+      if (keepFlip) {
+        if (flipDelay) tile.style.setProperty("--flip-index", flipDelay);
+        tile.classList.add("flip");
       }
     }
   }
@@ -516,60 +524,75 @@ async function handleEnter() {
 
   const rowIdx = state.guesses.length;
   const evaluation = evaluateGuess(guess, state.targetWord);
-  const staggerMs = 90;
-  const flipDurationMs = 360;
+  const staggerMs = 140;
+  const flipDurationMs = 460;
   const totalFlipMs = Math.max(0, len - 1) * staggerMs + flipDurationMs;
   state.isAnimating = true;
 
-  try {
-    state.guesses.push(guess);
-    state.evaluations.push(evaluation);
+  state.guesses.push(guess);
+  state.evaluations.push(evaluation);
+
+  const won = guess === state.targetWord;
+  const lost = !won && state.guesses.length >= MAX_ROWS;
+
+  if (won) {
+    state.status = "won";
+    recordStat(true, state.guesses.length);
+  } else if (lost) {
+    state.status = "lost";
+    recordStat(false, 0);
+  } else {
     recomputeKeyboardAndLocks();
+    prepareNextRowGuess();
+  }
 
-    for (let c = 0; c < len; c++) {
-      const tile = document.getElementById(`tile-${rowIdx}-${c}`);
-      if (tile) {
-        tile.style.setProperty("--flip-index", String(c));
-        tile.classList.remove("flip");
-        void tile.offsetWidth;
-        tile.classList.add("flip");
-      }
-    }
+  saveDailyState();
+  renderBoard(rowIdx);
 
-    const won = guess === state.targetWord;
-    const lost = !won && state.guesses.length >= MAX_ROWS;
+  // Set letters on rowIdx as filled (neutral) before staggered reveal
+  for (let c = 0; c < len; c++) {
+    const tile = document.getElementById(`tile-${rowIdx}-${c}`);
+    if (!tile) continue;
+    tile.className = "tile filled";
+    tile.textContent = guess[c];
+    tile.style.setProperty("--flip-index", String(c));
+    tile.classList.remove("flip");
+    void tile.offsetWidth;
+    tile.classList.add("flip");
 
-    if (won) {
-      state.status = "won";
-      playBeep(660, 0.15);
-      recordStat(true, state.guesses.length);
-    } else if (lost) {
-      state.status = "lost";
-      playBeep(200, 0.25, "triangle");
-      recordStat(false, 0);
-    } else {
-      prepareNextRowGuess();
-      playBeep(440, 0.08);
-    }
+    const revealAt = c * staggerMs + Math.round(flipDurationMs * 0.5);
+    setTimeout(() => {
+      const t = document.getElementById(`tile-${rowIdx}-${c}`);
+      if (!t) return;
+      t.classList.remove("filled", "locked", "correct", "present", "absent");
+      t.classList.add(evaluation[c]);
+      playBeep(evaluation[c] === "correct" ? 620 : evaluation[c] === "present" ? 480 : 320, 0.05);
+    }, revealAt);
 
-    saveDailyState();
-    renderBoard();
+    const clearFlipAt = c * staggerMs + flipDurationMs;
+    setTimeout(() => {
+      const t = document.getElementById(`tile-${rowIdx}-${c}`);
+      if (t) t.classList.remove("flip");
+    }, clearFlipAt);
+  }
+
+  setTimeout(() => {
+    recomputeKeyboardAndLocks();
     renderKeyboard();
     renderFooterState();
+    if (!won && !lost) {
+      renderBoard();
+    }
+    state.isAnimating = false;
 
     if (lost) {
-      setTimeout(() => {
-        renderSolutionTiles("modal-solution-tiles");
-        openModal("modal-solution");
-      }, totalFlipMs + 40);
+      renderSolutionTiles("modal-solution-tiles");
+      openModal("modal-solution");
     } else if (won) {
-      setTimeout(() => openStatsModal(), 480);
+      playBeep(660, 0.15);
+      openStatsModal();
     }
-  } finally {
-    setTimeout(() => {
-      state.isAnimating = false;
-    }, totalFlipMs);
-  }
+  }, totalFlipMs + 40);
 }
 
 function getStatsKey() {
