@@ -1,5 +1,5 @@
 const MAX_ROWS = 6;
-const STORAGE_PREFIX = "wort_mastermind_v14_";
+const STORAGE_PREFIX = "wort_mastermind_v15_";
 
 const DEFAULT_SETTINGS = {
   wordLength: 5,
@@ -38,6 +38,8 @@ const state = {
 
 let audioCtx = null;
 let toastTimer = null;
+let keyboardDelegated = false;
+let lastTouchKeyTime = 0;
 
 function readJSON(key, fallback) {
   try {
@@ -319,11 +321,28 @@ function buildKeyboardDOM() {
       } else {
         btn.textContent = key;
       }
-      btn.addEventListener("click", () => onKeyPress(key));
       rowEl.appendChild(btn);
     });
     kb.appendChild(rowEl);
   });
+
+  if (!keyboardDelegated) {
+    keyboardDelegated = true;
+    kb.addEventListener("pointerup", (e) => {
+      const btn = e.target.closest(".key");
+      if (!btn || !btn.dataset.key) return;
+      e.preventDefault();
+      lastTouchKeyTime = Date.now();
+      onKeyPress(btn.dataset.key);
+    });
+    kb.addEventListener("click", (e) => {
+      const btn = e.target.closest(".key");
+      if (!btn || !btn.dataset.key) return;
+      if (Date.now() - lastTouchKeyTime < 450) return;
+      onKeyPress(btn.dataset.key);
+    });
+  }
+
   renderKeyboard();
 }
 
@@ -717,12 +736,10 @@ function init() {
     b.classList.toggle("active", Number(b.dataset.len) === state.settings.wordLength)
   );
 
-  // Sofort mit Fallback-Wortliste rendern, damit Tastatur & Board niemals blockieren
   buildActiveDictionary(FALLBACK_DICT);
   bindEvents();
   startGame("daily");
 
-  // Externe words-de.json im Hintergrund nachladen und nahtlos übernehmen
   loadDictionary().then((loaded) => {
     if (loaded && state.guesses.length === 0) {
       startGame(state.mode);

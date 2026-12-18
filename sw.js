@@ -1,4 +1,4 @@
-const CACHE_VERSION = "wort-mastermind-v14";
+const CACHE_VERSION = "wort-mastermind-v15";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
