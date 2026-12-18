@@ -165,6 +165,43 @@ function updateDictInfo() {
   }
 }
 
+const ONLINE_DICT_CACHE_KEY = `${STORAGE_PREFIX}online_dict_cache`;
+const onlineDictCache = new Map(Object.entries(readJSON(ONLINE_DICT_CACHE_KEY, {})));
+
+function saveOnlineDictCache() {
+  const obj = {};
+  onlineDictCache.forEach((v, k) => {
+    obj[k] = v;
+  });
+  writeJSON(ONLINE_DICT_CACHE_KEY, obj);
+}
+
+async function isWordValidOnline(word) {
+  const key = String(word || "").trim().toLowerCase();
+  if (!key) return false;
+  if (onlineDictCache.has(key)) return onlineDictCache.get(key);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+
+  try {
+    const url = `https://de.wiktionary.org/w/api.php?action=query&format=json&origin=*&titles=${encodeURIComponent(key)}`;
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const pages = data?.query?.pages || {};
+    const exists = Object.values(pages).some((p) => !("missing" in p));
+    onlineDictCache.set(key, exists);
+    saveOnlineDictCache();
+    return exists;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+
 function evaluateGuess(guess, target) {
   const len = target.length;
   const result = new Array(len).fill("absent");
@@ -447,7 +484,7 @@ function handleBackspace() {
   }
 }
 
-function handleEnter() {
+async function handleEnter() {
   const len = state.settings.wordLength;
   if (state.guesses.length >= MAX_ROWS) return;
   const guess = state.currentGuess.join("");
@@ -459,10 +496,22 @@ function handleEnter() {
 
   const allowed = state.dict[len].allowed;
   if (!state.settings.allowAnyWord && !allowed.has(guess)) {
-    state.lastInvalidWord = guess;
-    showToast(`„${guess}“ steht nicht im Wörterbuch.`, true);
-    playBeep(180, 0.12, "sawtooth");
-    return;
+    state.isAnimating = true;
+    showToast(`Prüfe „${guess}“ online …`);
+    const validOnline = await isWordValidOnline(guess);
+    state.isAnimating = false;
+
+    if (validOnline === true) {
+      allowed.add(guess);
+    } else {
+      state.lastInvalidWord = guess;
+      const msg = validOnline === false
+        ? `„${guess}“ wurde auch online nicht gefunden.`
+        : `„${guess}“ steht nicht im Wörterbuch.`;
+      showToast(msg, true);
+      playBeep(180, 0.12, "sawtooth");
+      return;
+    }
   }
 
   const rowIdx = state.guesses.length;
