@@ -28,6 +28,7 @@ const state = {
   guesses: [],
   evaluations: [],
   currentGuess: [],
+  selectedCol: -1,
   lockedLetters: [],
   keyStatus: {},
   keyMinCount: {},
@@ -259,11 +260,54 @@ function prepareNextRowGuess() {
   } else {
     state.currentGuess = new Array(len).fill("");
   }
+  state.selectedCol = findFirstFreeCol(0);
 }
 
 function isPositionLocked(idx) {
   return state.settings.autoFillGreen && Boolean(state.lockedLetters[idx]);
 }
+
+function findFirstFreeCol(fromIdx = 0) {
+  const len = state.settings.wordLength;
+  for (let i = fromIdx; i < len; i++) {
+    if (!isPositionLocked(i) && !state.currentGuess[i]) return i;
+  }
+  for (let i = 0; i < fromIdx; i++) {
+    if (!isPositionLocked(i) && !state.currentGuess[i]) return i;
+  }
+  return -1;
+}
+
+function getNextSelectableCol(afterIdx) {
+  const len = state.settings.wordLength;
+  for (let i = afterIdx + 1; i < len; i++) {
+    if (!isPositionLocked(i) && !state.currentGuess[i]) return i;
+  }
+  for (let i = afterIdx + 1; i < len; i++) {
+    if (!isPositionLocked(i)) return i;
+  }
+  return -1;
+}
+
+function getPrevSelectableCol(beforeIdx) {
+  for (let i = beforeIdx - 1; i >= 0; i--) {
+    if (!isPositionLocked(i)) return i;
+  }
+  return -1;
+}
+
+function ensureValidSelectedCol() {
+  const len = state.settings.wordLength;
+  if (
+    state.selectedCol >= 0 &&
+    state.selectedCol < len &&
+    !isPositionLocked(state.selectedCol)
+  ) {
+    return;
+  }
+  state.selectedCol = findFirstFreeCol(0);
+}
+
 
 function playBeep(freq = 440, duration = 0.08, type = "sine") {
   if (!state.settings.sound) return;
@@ -283,6 +327,8 @@ function playBeep(freq = 440, duration = 0.08, type = "sine") {
   }
 }
 
+let boardDelegated = false;
+
 function buildBoardDOM() {
   const board = document.getElementById("board");
   const len = state.settings.wordLength;
@@ -295,9 +341,27 @@ function buildBoardDOM() {
       const tile = document.createElement("div");
       tile.className = "tile";
       tile.id = `tile-${r}-${c}`;
+      tile.dataset.row = String(r);
+      tile.dataset.col = String(c);
       row.appendChild(tile);
     }
     board.appendChild(row);
+  }
+
+  if (!boardDelegated) {
+    boardDelegated = true;
+    board.addEventListener("click", (e) => {
+      if (state.status !== "playing" || state.isAnimating) return;
+      const tile = e.target.closest(".tile");
+      if (!tile) return;
+      const r = Number(tile.dataset.row);
+      const c = Number(tile.dataset.col);
+      if (r !== state.guesses.length) return;
+      if (isPositionLocked(c)) return;
+      state.selectedCol = c;
+      playBeep(480, 0.03);
+      renderBoard();
+    });
   }
 }
 
@@ -321,8 +385,13 @@ function renderBoard(skipRow = -1) {
       } else if (r === activeRow && state.status === "playing") {
         const ch = state.currentGuess[c] || "";
         tile.textContent = ch;
-        if (ch && isPositionLocked(c)) tile.classList.add("locked");
-        else if (ch) tile.classList.add("filled");
+        if (ch && isPositionLocked(c)) {
+          tile.classList.add("locked");
+        } else {
+          if (ch) tile.classList.add("filled");
+          tile.classList.add("editable");
+          if (c === state.selectedCol) tile.classList.add("selected");
+        }
       }
 
       if (keepFlip) {
@@ -470,21 +539,46 @@ function handleChar(ch) {
   if (!Array.isArray(state.currentGuess) || state.currentGuess.length !== len) {
     state.currentGuess = new Array(len).fill("");
   }
-  for (let i = 0; i < len; i++) {
-    if (!state.currentGuess[i] && !isPositionLocked(i)) {
-      state.currentGuess[i] = ch;
-      playBeep(520, 0.04);
-      renderBoard();
-      return;
-    }
+  ensureValidSelectedCol();
+  let targetIdx = state.selectedCol;
+  if (targetIdx === -1) {
+    targetIdx = findFirstFreeCol(0);
   }
+  if (targetIdx === -1 || targetIdx >= len || isPositionLocked(targetIdx)) return;
+
+  state.currentGuess[targetIdx] = ch;
+  const nextCol = getNextSelectableCol(targetIdx);
+  if (nextCol !== -1) {
+    state.selectedCol = nextCol;
+  } else {
+    state.selectedCol = findFirstFreeCol(0);
+  }
+  playBeep(520, 0.04);
+  renderBoard();
 }
 
 function handleBackspace() {
   const len = state.settings.wordLength;
+  if (state.selectedCol >= 0 && state.selectedCol < len && !isPositionLocked(state.selectedCol)) {
+    if (state.currentGuess[state.selectedCol]) {
+      state.currentGuess[state.selectedCol] = "";
+      playBeep(320, 0.04);
+      renderBoard();
+      return;
+    }
+    const prevCol = getPrevSelectableCol(state.selectedCol);
+    if (prevCol !== -1) {
+      state.selectedCol = prevCol;
+      state.currentGuess[prevCol] = "";
+      playBeep(320, 0.04);
+      renderBoard();
+      return;
+    }
+  }
   for (let i = len - 1; i >= 0; i--) {
     if (!isPositionLocked(i) && state.currentGuess[i]) {
       state.currentGuess[i] = "";
+      state.selectedCol = i;
       playBeep(320, 0.04);
       renderBoard();
       return;
@@ -794,6 +888,13 @@ function bindEvents() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Enter") onKeyPress("ENTER");
     else if (e.key === "Backspace") onKeyPress("BACK");
+    else if (e.key === "ArrowLeft") {
+      const prev = getPrevSelectableCol(state.selectedCol >= 0 ? state.selectedCol : state.settings.wordLength);
+      if (prev !== -1) { state.selectedCol = prev; renderBoard(); }
+    } else if (e.key === "ArrowRight") {
+      const next = getNextSelectableCol(state.selectedCol >= 0 ? state.selectedCol : -1);
+      if (next !== -1) { state.selectedCol = next; renderBoard(); }
+    }
     else if (e.key.length === 1) {
       const ch = e.key.toUpperCase();
       if (!state.settings.useUmlauts) {
