@@ -155,6 +155,12 @@ html, body {
 }
 
 .tile.filled { border-color: #64748b; }
+.tile.editable { cursor: pointer; }
+.tile.selected {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35), inset 0 0 0 1px rgba(56, 189, 248, 0.5);
+  background: #172554;
+}
 .tile.locked {
   border-color: rgba(16, 185, 129, 0.7);
   background: rgba(16, 185, 129, 0.16);
