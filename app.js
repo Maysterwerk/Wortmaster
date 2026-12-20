@@ -231,21 +231,23 @@ function recomputeKeyboardAndLocks() {
   const minCount = {};
   const rank = { absent: 1, present: 2, correct: 3 };
 
+  const targetCounts = {};
+  for (const ch of (state.targetWord || "")) {
+    targetCounts[ch] = (targetCounts[ch] || 0) + 1;
+  }
+
   state.guesses.forEach((guess, rIdx) => {
     const ev = state.evaluations[rIdx];
-    const rowHits = {};
 
     for (let i = 0; i < len; i++) {
       const ch = guess[i];
       const st = ev[i];
       if (!status[ch] || rank[st] > rank[status[ch]]) status[ch] = st;
       if (st === "correct") locked[i] = ch;
-      if (st === "correct" || st === "present") rowHits[ch] = (rowHits[ch] || 0) + 1;
+      if ((st === "correct" || st === "present") && targetCounts[ch] >= 2) {
+        minCount[ch] = targetCounts[ch];
+      }
     }
-
-    Object.entries(rowHits).forEach(([ch, cnt]) => {
-      if (!minCount[ch] || cnt > minCount[ch]) minCount[ch] = cnt;
-    });
   });
 
   state.lockedLetters = locked;
@@ -456,13 +458,6 @@ function buildKeyboardDOM() {
 }
 
 function renderKeyboard() {
-  const currentCounts = {};
-  if (state.status === "playing" && Array.isArray(state.currentGuess)) {
-    state.currentGuess.forEach((ch) => {
-      if (ch) currentCounts[ch] = (currentCounts[ch] || 0) + 1;
-    });
-  }
-
   document.querySelectorAll("#keyboard .key").forEach((btn) => {
     const k = btn.dataset.key;
     btn.classList.remove("correct", "present", "absent");
@@ -471,15 +466,10 @@ function renderKeyboard() {
 
     if (k === "ENTER" || k === "BACK") return;
     if (state.keyStatus[k]) btn.classList.add(state.keyStatus[k]);
-
-    const confirmedCount = state.keyMinCount[k] || 0;
-    const draftCount = currentCounts[k] || 0;
-    const badgeCount = Math.max(confirmedCount, draftCount);
-
-    if (badgeCount >= 2) {
+    if (state.keyMinCount[k] >= 2) {
       const badge = document.createElement("span");
       badge.className = "key-badge";
-      badge.textContent = `${badgeCount}×`;
+      badge.textContent = `${state.keyMinCount[k]}×`;
       btn.appendChild(badge);
     }
   });
@@ -567,7 +557,6 @@ function handleChar(ch) {
   }
   playBeep(520, 0.04);
   renderBoard();
-  renderKeyboard();
 }
 
 function handleBackspace() {
@@ -577,7 +566,6 @@ function handleBackspace() {
       state.currentGuess[state.selectedCol] = "";
       playBeep(320, 0.04);
       renderBoard();
-      renderKeyboard();
       return;
     }
     const prevCol = getPrevSelectableCol(state.selectedCol);
@@ -586,7 +574,6 @@ function handleBackspace() {
       state.currentGuess[prevCol] = "";
       playBeep(320, 0.04);
       renderBoard();
-      renderKeyboard();
       return;
     }
   }
@@ -596,7 +583,6 @@ function handleBackspace() {
       state.selectedCol = i;
       playBeep(320, 0.04);
       renderBoard();
-      renderKeyboard();
       return;
     }
   }
@@ -812,7 +798,6 @@ function startGame(mode) {
   buildBoardDOM();
   buildKeyboardDOM();
   renderBoard();
-  renderKeyboard();
   renderFooterState();
 }
 
