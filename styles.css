@@ -529,3 +529,30 @@ html, body {
   pointer-events: auto;
   touch-action: manipulation;
 }
+
+.submit-btn {
+  width: 100%;
+  flex: none;
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--correct);
+  color: #052e16;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28);
+  transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.submit-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.submit-btn:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  box-shadow: none;
+  opacity: 0.72;
+  cursor: default;
+}

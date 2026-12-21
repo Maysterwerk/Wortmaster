@@ -402,6 +402,7 @@ function renderBoard(skipRow = -1) {
       }
     }
   }
+  updateSubmitButton();
 }
 
 function buildKeyboardDOM() {
@@ -411,12 +412,12 @@ function buildKeyboardDOM() {
     ? [
         ["Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "Ü"],
         ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ö", "Ä"],
-        ["ENTER", "Y", "X", "C", "V", "B", "N", "M", "ß", "BACK"]
+        ["Y", "X", "C", "V", "B", "N", "M", "ß", "BACK"]
       ]
     : [
         ["Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P"],
         ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
-        ["ENTER", "Y", "X", "C", "V", "B", "N", "M", "BACK"]
+        ["Y", "X", "C", "V", "B", "N", "M", "BACK"]
       ];
 
   rows.forEach((rowKeys) => {
@@ -486,25 +487,49 @@ function renderSolutionTiles(containerId) {
   }
 }
 
+function updateSubmitButton(checking = false) {
+  const btn = document.getElementById("btn-submit");
+  if (!btn) return;
+  const len = state.settings.wordLength;
+  const filledCount = Array.isArray(state.currentGuess)
+    ? state.currentGuess.filter(Boolean).length
+    : 0;
+
+  if (checking) {
+    btn.disabled = true;
+    btn.textContent = "PRÜFE …";
+    return;
+  }
+
+  const ready = state.status === "playing" && !state.isAnimating && filledCount === len;
+  btn.disabled = !ready;
+  btn.textContent = filledCount < len ? `BESTÄTIGEN (${filledCount}/${len})` : "BESTÄTIGEN";
+}
+
 function renderFooterState() {
   const kb = document.getElementById("keyboard");
+  const submitBtn = document.getElementById("btn-submit");
   const banner = document.getElementById("solution-banner");
   const postBar = document.getElementById("post-game-bar");
 
   if (state.status === "lost") {
     kb.classList.add("hidden");
+    if (submitBtn) submitBtn.classList.add("hidden");
     postBar.classList.add("hidden");
     banner.classList.remove("hidden");
     renderSolutionTiles("solution-banner-tiles");
   } else if (state.status === "won") {
     kb.classList.remove("hidden");
+    if (submitBtn) submitBtn.classList.add("hidden");
     banner.classList.add("hidden");
     postBar.classList.remove("hidden");
   } else {
     kb.classList.remove("hidden");
+    if (submitBtn) submitBtn.classList.remove("hidden");
     banner.classList.add("hidden");
     postBar.classList.add("hidden");
   }
+  updateSubmitButton();
 }
 
 function updateHeaderInfo() {
@@ -601,9 +626,11 @@ async function handleEnter() {
   const allowed = state.dict[len].allowed;
   if (!state.settings.allowAnyWord && !allowed.has(guess)) {
     state.isAnimating = true;
+    updateSubmitButton(true);
     showToast(`Prüfe „${guess}“ online …`);
     const validOnline = await isWordValidOnline(guess);
     state.isAnimating = false;
+    updateSubmitButton(false);
 
     if (validOnline === true) {
       allowed.add(guess);
@@ -810,6 +837,10 @@ function closeModal(id) {
 }
 
 function bindEvents() {
+  const submitBtn = document.getElementById("btn-submit");
+  if (submitBtn) {
+    submitBtn.addEventListener("click", () => onKeyPress("ENTER"));
+  }
   document.getElementById("btn-help").addEventListener("click", () => openModal("modal-help"));
   document.getElementById("btn-stats").addEventListener("click", () => openStatsModal());
   document.getElementById("btn-settings").addEventListener("click", () => openModal("modal-settings"));
