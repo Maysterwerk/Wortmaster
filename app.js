@@ -343,9 +343,6 @@ async function joinDuelRoom(codeInput) {
 }
 
 function openDuelModal() {
-  const cfg = getSupabaseConfig();
-  document.getElementById("duel-sb-url").value = cfg.url;
-  document.getElementById("duel-sb-key").value = cfg.anonKey;
   document.getElementById("duel-name").value = readJSON(`${STORAGE_PREFIX}duel_name`, "");
   document.getElementById("duel-join-code").value = duelState.code || "";
   document.getElementById("duel-status-msg").textContent = "";
@@ -845,22 +842,44 @@ function renderFooterState() {
   const banner = document.getElementById("solution-banner");
   const postBar = document.getElementById("post-game-bar");
 
+  const duelPostBar = document.getElementById("duel-post-bar");
+  const duelNextBtn = document.getElementById("btn-duel-post-next");
+  const isDuel = state.mode === "duel" && Boolean(duelState.code);
+
   if (state.status === "lost") {
     kb.classList.add("hidden");
     if (submitBtn) submitBtn.classList.add("hidden");
     postBar.classList.add("hidden");
+    if (duelPostBar) duelPostBar.classList.toggle("hidden", !isDuel);
+    const bannerStats = document.getElementById("btn-banner-stats");
+    const bannerNew = document.getElementById("btn-banner-new");
+    if (bannerStats) bannerStats.classList.toggle("hidden", isDuel);
+    if (bannerNew) bannerNew.classList.toggle("hidden", isDuel);
     banner.classList.remove("hidden");
     renderSolutionTiles("solution-banner-tiles");
   } else if (state.status === "won") {
     kb.classList.remove("hidden");
     if (submitBtn) submitBtn.classList.add("hidden");
     banner.classList.add("hidden");
-    postBar.classList.remove("hidden");
+    if (isDuel) {
+      postBar.classList.add("hidden");
+      if (duelPostBar) duelPostBar.classList.remove("hidden");
+    } else {
+      if (duelPostBar) duelPostBar.classList.add("hidden");
+      postBar.classList.remove("hidden");
+    }
   } else {
     kb.classList.remove("hidden");
     if (submitBtn) submitBtn.classList.remove("hidden");
     banner.classList.add("hidden");
     postBar.classList.add("hidden");
+    if (duelPostBar) duelPostBar.classList.add("hidden");
+  }
+
+  if (duelNextBtn && isDuel) {
+    const hasMore = duelState.roundResults.length < duelState.rounds;
+    duelNextBtn.disabled = !hasMore;
+    duelNextBtn.textContent = hasMore ? "Nächstes Wort" : "Stand ansehen";
   }
   updateSubmitButton();
 }
@@ -996,7 +1015,6 @@ async function handleEnter() {
 
   if (won) {
     state.status = "won";
-    recordStat(true, state.guesses.length);
     if (state.mode === "duel") {
       const elapsed = Math.max(0, Date.now() - (duelState.roundStartMs || Date.now()));
       duelState.roundResults.push({
@@ -1008,10 +1026,11 @@ async function handleEnter() {
         ms: elapsed
       });
       syncDuelResultToSupabase(duelState.roundResults.length >= duelState.rounds);
+    } else {
+      recordStat(true, state.guesses.length);
     }
   } else if (lost) {
     state.status = "lost";
-    recordStat(false, 0);
     if (state.mode === "duel") {
       const elapsed = Math.max(0, Date.now() - (duelState.roundStartMs || Date.now()));
       duelState.roundResults.push({
@@ -1023,6 +1042,8 @@ async function handleEnter() {
         ms: elapsed
       });
       syncDuelResultToSupabase(duelState.roundResults.length >= duelState.rounds);
+    } else {
+      recordStat(false, 0);
     }
   } else {
     recomputeKeyboardAndLocks();
@@ -1069,11 +1090,25 @@ async function handleEnter() {
     state.isAnimating = false;
 
     if (lost) {
-      renderSolutionTiles("modal-solution-tiles");
-      openModal("modal-solution");
+      if (state.mode === "duel") {
+        renderDuelStandingsModal();
+        if (duelState.roundResults.length >= duelState.rounds) {
+          openModal("modal-duel-standings");
+        }
+      } else {
+        renderSolutionTiles("modal-solution-tiles");
+        openModal("modal-solution");
+      }
     } else if (won) {
       playBeep(660, 0.15);
-      openStatsModal();
+      if (state.mode === "duel") {
+        renderDuelStandingsModal();
+        if (duelState.roundResults.length >= duelState.rounds) {
+          openModal("modal-duel-standings");
+        }
+      } else {
+        openStatsModal();
+      }
     }
   }, totalFlipMs + 40);
 }
@@ -1230,13 +1265,7 @@ function bindEvents() {
     openModal("modal-duel-standings");
   });
   document.getElementById("btn-duel-lobby").addEventListener("click", () => openDuelModal());
-  document.getElementById("btn-duel-save-config").addEventListener("click", () => {
-    saveSupabaseConfig(
-      document.getElementById("duel-sb-url").value,
-      document.getElementById("duel-sb-key").value
-    );
-    document.getElementById("duel-status-msg").textContent = "Supabase-Verbindung gespeichert.";
-  });
+
   document.getElementById("btn-duel-create").addEventListener("click", async () => {
     try {
       await createDuelRoom();
@@ -1251,11 +1280,21 @@ function bindEvents() {
       document.getElementById("duel-status-msg").textContent = err.message;
     }
   });
-  document.getElementById("btn-duel-next-round").addEventListener("click", () => {
-    if (duelState.roundResults.length >= duelState.rounds) return;
+  const advanceDuelRound = () => {
+    if (duelState.roundResults.length >= duelState.rounds) {
+      refreshDuelStandings();
+      openModal("modal-duel-standings");
+      return;
+    }
     duelState.roundIndex = duelState.roundResults.length;
     closeModal("modal-duel-standings");
     startGame("duel");
+  };
+  document.getElementById("btn-duel-next-round").addEventListener("click", advanceDuelRound);
+  document.getElementById("btn-duel-post-next").addEventListener("click", advanceDuelRound);
+  document.getElementById("btn-duel-post-standings").addEventListener("click", () => {
+    refreshDuelStandings();
+    openModal("modal-duel-standings");
   });
 
   document.getElementById("btn-post-stats").addEventListener("click", () => openStatsModal());

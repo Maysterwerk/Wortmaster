@@ -55,6 +55,11 @@
         <button id="btn-post-new" class="btn btn-primary" type="button">Neues Wort ↻</button>
       </div>
 
+      <div id="duel-post-bar" class="post-game-bar hidden">
+        <button id="btn-duel-post-standings" class="btn btn-secondary" type="button">Stand ansehen</button>
+        <button id="btn-duel-post-next" class="btn btn-primary" type="button">Nächstes Wort</button>
+      </div>
+
       <div id="solution-banner" class="solution-banner hidden">
         <div class="solution-banner-label">Richtiges Lösungswort</div>
         <div id="solution-banner-tiles" class="solution-tiles"></div>
@@ -200,45 +205,6 @@
       </div>
 
       <button id="btn-duel-create" class="btn btn-primary w-full" type="button">Neues Duell erstellen & Link kopieren</button>
-
-      <details class="duel-config">
-        <summary>Supabase-Verbindung (einmalig einrichten)</summary>
-        <label class="duel-field">
-          <span>Supabase URL</span>
-          <input id="duel-sb-url" type="url" placeholder="https://xxxx.supabase.co" />
-        </label>
-        <label class="duel-field">
-          <span>Supabase Anon Key</span>
-          <input id="duel-sb-key" type="text" placeholder="eyJ..." />
-        </label>
-        <button id="btn-duel-save-config" class="btn btn-secondary w-full" type="button">Verbindung speichern</button>
-        <pre id="duel-sql-hint" class="duel-sql">create table if not exists public.duel_rooms (
-  code text primary key,
-  rounds int not null default 5,
-  word_length int not null default 5,
-  use_umlauts boolean not null default false,
-  dict_version text not null default 'fallback',
-  words jsonb not null default '[]'::jsonb,
-  created_at timestamptz not null default now()
-);
-
-create table if not exists public.duel_results (
-  code text not null references public.duel_rooms(code) on delete cascade,
-  player_id text not null,
-  player_name text not null,
-  round_results jsonb not null default '[]'::jsonb,
-  total_score int not null default 0,
-  total_ms bigint not null default 0,
-  completed boolean not null default false,
-  updated_at timestamptz not null default now(),
-  primary key (code, player_id)
-);
-
-alter table public.duel_rooms enable row level security;
-alter table public.duel_results enable row level security;
-create policy "public_duel_rooms" on public.duel_rooms for all using (true) with check (true);
-create policy "public_duel_results" on public.duel_results for all using (true) with check (true);</pre>
-      </details>
 
       <div id="duel-status-msg" class="muted"></div>
     </div>
