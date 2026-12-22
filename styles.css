@@ -832,3 +832,85 @@ html, body {
   height: 1px;
   background: var(--surface-2);
 }
+
+/* v25 additions: leave button, live status pill, words review */
+.duel-mini-danger {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+.duel-mini-danger:hover {
+  background: rgba(220, 38, 38, 0.2);
+}
+
+.duel-status-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.duel-status-pill.is-done {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.duel-status-pill.is-active {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+.duel-status-pill.is-idle {
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+}
+
+.duel-words-review {
+  background: var(--bg);
+  border: 1px solid var(--surface-2);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.duel-review-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7dd3fc;
+}
+
+.duel-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.duel-review-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.65);
+}
+
+.duel-review-word {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+
+.duel-review-scores {
+  font-size: 0.74rem;
+  color: var(--muted);
+  text-align: right;
+}

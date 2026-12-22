@@ -124,6 +124,18 @@ function getDuelShareUrl(code) {
 
 async function copyDuelLink(code) {
   const link = getDuelShareUrl(code);
+  if (navigator.share && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+    try {
+      await navigator.share({
+        title: `Wort-Mastermind Duell (${code})`,
+        text: `Tritt meinem Wort-Mastermind-Duell bei! Code: ${code}`,
+        url: link
+      });
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
   try {
     await navigator.clipboard.writeText(link);
     showToast(`Duell-Link für ${code} kopiert.`);
@@ -177,7 +189,7 @@ async function refreshDuelStandings() {
         `duel_results?code=eq.${encodeURIComponent(duelState.code)}&order=completed.desc,total_score.asc,total_ms.asc`
       ),
       sbRequest(
-        `duel_rooms?code=eq.${encodeURIComponent(duelState.code)}&select=code,rounds,word_length,use_umlauts,dict_version,words`
+        `duel_rooms?code=eq.${encodeURIComponent(duelState.code)}&select=*`
       )
     ]);
 
@@ -189,8 +201,9 @@ async function refreshDuelStandings() {
 
     if (room && !duelState.syncingRematch) {
       const roomWords = Array.isArray(room.words) ? room.words : [];
-      const roomToken = `${room.rounds || 5}|${room.word_length || 5}|${Boolean(room.use_umlauts)}|${roomWords.join(",")}`;
-      const localToken = `${duelState.rounds || 5}|${state.settings.wordLength}|${Boolean(state.settings.useUmlauts)}|${(duelState.words || []).join(",")}`;
+      const roomStamp = room.updated_at || room.created_at || "";
+      const roomToken = `${roomStamp}|${room.rounds || 5}|${room.word_length || 5}|${Boolean(room.use_umlauts)}|${roomWords.join(",")}`;
+      const localToken = duelState.seriesToken || `${roomStamp}|${duelState.rounds || 5}|${state.settings.wordLength}|${Boolean(state.settings.useUmlauts)}|${(duelState.words || []).join(",")}`;
 
       const remoteReset =
         duelState.seriesToken &&
@@ -335,15 +348,46 @@ function renderDuelStandingsModal() {
       const sec = Math.round((Number(p.total_ms || 0)) / 1000);
       const rankLabel = idx === 0 && showWinnerBanner && !leaderInfo.isTie ? "👑 #1" : `#${idx + 1}`;
       const meTag = isMe ? ` <span class="duel-me-tag">Du</span>` : "";
+      const updatedMs = p.updated_at ? Date.parse(p.updated_at) : 0;
+      const ageSec = updatedMs ? Math.max(0, Math.round((Date.now() - updatedMs) / 1000)) : 9999;
+      let statusBadge = "";
+      if (p.completed) {
+        statusBadge = `<span class="duel-status-pill is-done">Fertig</span>`;
+      } else if (ageSec <= 25) {
+        statusBadge = `<span class="duel-status-pill is-active">Aktiv</span>`;
+      } else {
+        statusBadge = `<span class="duel-status-pill is-idle">Wartet</span>`;
+      }
       row.innerHTML = `
         <div class="duel-player-top">
-          <span>${rankLabel} ${escapeHtml(p.player_name || "Spieler")}${meTag}</span>
-          <span>${p.total_score} Pkt · ${sec}s ${p.completed ? "✓" : "…"}</span>
+          <span>${rankLabel} ${escapeHtml(p.player_name || "Spieler")}${meTag}${statusBadge}</span>
+          <span>${p.total_score} Pkt · ${sec}s</span>
         </div>
         <div class="duel-player-rounds">${rSummary || "Noch keine Runde beendet"}</div>
       `;
       list.appendChild(row);
     });
+  }
+
+  const reviewEl = document.getElementById("duel-words-review");
+  if (reviewEl) {
+    const showReview = (localFinished || allPlayersDone) && Array.isArray(duelState.words) && duelState.words.length > 0;
+    reviewEl.classList.toggle("hidden", !showReview);
+    if (showReview) {
+      let htmlReview = `<div class="duel-review-title">Wort-Übersicht der Serie</div><div class="duel-review-list">`;
+      duelState.words.slice(0, duelState.rounds).forEach((word, i) => {
+        const rNum = i + 1;
+        const perPlayer = players.map((p) => {
+          const rObj = Array.isArray(p.round_results) ? p.round_results.find((x) => Number(x.round) === rNum) : null;
+          const shortName = escapeHtml((p.player_name || "Spieler").slice(0, 10));
+          if (!rObj) return `${shortName}: –`;
+          return `${shortName}: ${rObj.won ? rObj.tries + "/" + MAX_ROWS : "X"}`;
+        }).join(" · ");
+        htmlReview += `<div class="duel-review-row"><span class="duel-review-word">R${rNum}: ${escapeHtml(word)}</span><span class="duel-review-scores">${perPlayer || "–"}</span></div>`;
+      });
+      htmlReview += `</div>`;
+      reviewEl.innerHTML = htmlReview;
+    }
   }
 
   if (activeActions && finishedActions) {
@@ -470,10 +514,16 @@ async function joinDuelRoom(codeInput) {
 }
 
 function openDuelModal() {
-  document.getElementById("duel-name").value = readJSON(`${STORAGE_PREFIX}duel_name`, "");
-  document.getElementById("duel-join-code").value = duelState.code || "";
+  const nameEl = document.getElementById("duel-name");
+  const codeEl = document.getElementById("duel-join-code");
+  const savedName = readJSON(`${STORAGE_PREFIX}duel_name`, "");
+  nameEl.value = savedName;
+  codeEl.value = duelState.code || "";
   document.getElementById("duel-status-msg").textContent = "";
   openModal("modal-duel");
+  setTimeout(() => {
+    if (!savedName) nameEl.focus();
+  }, 50);
 }
 
 async function rematchInSameRoom() {
@@ -1460,6 +1510,15 @@ function bindEvents() {
     openModal("modal-duel-standings");
   });
   document.getElementById("btn-duel-lobby").addEventListener("click", () => openDuelModal());
+  const leaveBtn = document.getElementById("btn-duel-leave");
+  if (leaveBtn) {
+    leaveBtn.addEventListener("click", () => {
+      if (window.confirm(`Duell-Raum ${duelState.code} wirklich verlassen?`)) {
+        exitDuelToMode("free");
+        showToast("Duell-Raum verlassen.");
+      }
+    });
+  }
 
   document.getElementById("btn-duel-create").addEventListener("click", async () => {
     try {
@@ -1580,6 +1639,16 @@ function bindEvents() {
   });
 
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const closable = ["modal-help", "modal-settings", "modal-stats", "modal-duel", "modal-duel-standings"];
+      for (const id of closable) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains("hidden")) {
+          closeModal(id);
+          return;
+        }
+      }
+    }
     if (!document.getElementById("modal-solution").classList.contains("hidden")) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Enter") onKeyPress("ENTER");
