@@ -693,3 +693,82 @@ html, body {
   font-size: 0.74rem;
   color: var(--muted);
 }
+
+.duel-standings-card {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.duel-winner-banner {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(245, 158, 11, 0.2));
+  border: 1.5px solid #34d399;
+  border-radius: 14px;
+  padding: 14px 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.16);
+}
+
+.duel-winner-banner.is-tie {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(168, 85, 247, 0.2));
+  border-color: #7dd3fc;
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.14);
+}
+
+.duel-winner-badge {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--correct);
+  color: #052e16;
+}
+
+.duel-winner-banner.is-tie .duel-winner-badge {
+  background: #38bdf8;
+  color: #082f49;
+}
+
+.duel-winner-name {
+  font-size: 1.3rem;
+  font-weight: 900;
+  color: #f8fafc;
+  margin-top: 2px;
+}
+
+.duel-winner-sub {
+  font-size: 0.8rem;
+  color: #d1fae5;
+  font-weight: 600;
+}
+
+.duel-player-row.is-winner {
+  border-color: #34d399;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.16), var(--bg) 70%);
+}
+
+.duel-player-row.is-me .duel-player-top span:first-child {
+  color: #f8fafc;
+}
+
+.duel-me-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  vertical-align: middle;
+}
+
+.duel-end-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

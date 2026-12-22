@@ -212,16 +212,25 @@
 
   <!-- Modal: Duell-Gesamtergebnis -->
   <div id="modal-duel-standings" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-card duel-card">
+    <div class="modal-card duel-card duel-standings-card">
       <div class="modal-header">
-        <h2>Duell-Gesamtergebnis</h2>
+        <h2 id="duel-standings-title">Duell-Gesamtergebnis</h2>
         <button class="icon-btn modal-close" type="button" data-close="modal-duel-standings">✕</button>
+      </div>
+      <div id="duel-winner-banner" class="duel-winner-banner hidden" aria-live="polite">
+        <div id="duel-winner-badge" class="duel-winner-badge">SIEG</div>
+        <div id="duel-winner-name" class="duel-winner-name"></div>
+        <div id="duel-winner-sub" class="duel-winner-sub"></div>
       </div>
       <div id="duel-standings-meta" class="muted"></div>
       <div id="duel-standings-list" class="duel-standings-list"></div>
-      <div class="solution-banner-actions">
+      <div id="duel-actions-active" class="solution-banner-actions">
         <button id="btn-duel-copy-link" class="btn btn-secondary" type="button">Einladungslink</button>
         <button id="btn-duel-next-round" class="btn btn-primary" type="button">Nächste Runde</button>
+      </div>
+      <div id="duel-actions-finished" class="duel-end-actions hidden">
+        <button id="btn-duel-rematch" class="btn btn-primary" type="button">Neues Duell starten</button>
+        <button id="btn-duel-exit" class="btn btn-secondary" type="button">Duell beenden</button>
       </div>
     </div>
   </div>

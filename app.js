@@ -195,35 +195,111 @@ function renderDuelBar() {
   document.getElementById("duel-players-count").textContent = `${doneCount}/${Math.max(1, duelState.players.length)} fertig`;
 }
 
+function getDuelSeriesStatus() {
+  const localFinished = duelState.roundResults.length >= duelState.rounds;
+  const players = Array.isArray(duelState.players) ? duelState.players : [];
+  const doneCount = players.filter((p) => p.completed).length;
+  const allPlayersDone = players.length > 0 && doneCount === players.length;
+  return { localFinished, players, doneCount, allPlayersDone };
+}
+
+function getDuelLeaderInfo(players) {
+  if (!Array.isArray(players) || players.length === 0) return null;
+  const sorted = [...players].sort((a, b) => {
+    const scoreDiff = Number(a.total_score || 0) - Number(b.total_score || 0);
+    if (scoreDiff !== 0) return scoreDiff;
+    return Number(a.total_ms || 0) - Number(b.total_ms || 0);
+  });
+  const top = sorted[0];
+  const topScore = Number(top.total_score || 0);
+  const topMs = Number(top.total_ms || 0);
+  const tied = sorted.filter(
+    (p) => Number(p.total_score || 0) === topScore && Number(p.total_ms || 0) === topMs
+  );
+  return { sorted, top, tied, isTie: tied.length > 1 };
+}
+
 function renderDuelStandingsModal() {
+  const titleEl = document.getElementById("duel-standings-title");
+  const winnerBanner = document.getElementById("duel-winner-banner");
+  const winnerBadge = document.getElementById("duel-winner-badge");
+  const winnerName = document.getElementById("duel-winner-name");
+  const winnerSub = document.getElementById("duel-winner-sub");
   const meta = document.getElementById("duel-standings-meta");
   const list = document.getElementById("duel-standings-list");
+  const activeActions = document.getElementById("duel-actions-active");
+  const finishedActions = document.getElementById("duel-actions-finished");
   if (!meta || !list) return;
 
-  const doneCount = duelState.players.filter((p) => p.completed).length;
-  const allDone = duelState.players.length > 0 && doneCount === duelState.players.length;
-  meta.textContent = `Raum ${duelState.code} • ${duelState.rounds} Runden • ${allDone ? "Alle Spieler fertig!" : `Warte auf Spieler (${doneCount}/${duelState.players.length} fertig)`}`;
+  const { localFinished, players, doneCount, allPlayersDone } = getDuelSeriesStatus();
+  const leaderInfo = getDuelLeaderInfo(players);
+  const showWinnerBanner = Boolean(leaderInfo) && (localFinished || allPlayersDone);
+
+  if (titleEl) {
+    titleEl.textContent = allPlayersDone ? "Duell beendet" : "Duell-Gesamtergebnis";
+  }
+
+  if (winnerBanner) {
+    winnerBanner.classList.toggle("hidden", !showWinnerBanner);
+    winnerBanner.classList.toggle("is-tie", Boolean(leaderInfo && leaderInfo.isTie));
+    if (showWinnerBanner && leaderInfo) {
+      const sec = Math.round(Number(leaderInfo.top.total_ms || 0) / 1000);
+      if (leaderInfo.isTie) {
+        const names = leaderInfo.tied.map((p) => p.player_name || "Spieler").join(" & ");
+        if (winnerBadge) winnerBadge.textContent = "UNENTSCHIEDEN";
+        if (winnerName) winnerName.textContent = names;
+        if (winnerSub) winnerSub.textContent = `${leaderInfo.top.total_score} Punkte · ${sec}s Gleichstand`;
+      } else {
+        const isMe = leaderInfo.top.player_id === (duelState.playerId || getDuelPlayerId());
+        if (winnerBadge) winnerBadge.textContent = isMe ? "DU HAST GEWONNEN!" : "SIEGER";
+        if (winnerName) winnerName.textContent = leaderInfo.top.player_name || "Spieler";
+        if (winnerSub) winnerSub.textContent = `${leaderInfo.top.total_score} Punkte · ${sec}s Gesamtdauer`;
+      }
+    }
+  }
+
+  if (allPlayersDone) {
+    meta.textContent = `Raum ${duelState.code} • ${duelState.rounds} Runden • Serie abgeschlossen`;
+  } else if (localFinished) {
+    meta.textContent = `Raum ${duelState.code} • Deine Runden sind fertig (${doneCount}/${Math.max(1, players.length)} Spieler fertig)`;
+  } else {
+    meta.textContent = `Raum ${duelState.code} • ${duelState.rounds} Runden • Warte auf Spieler (${doneCount}/${Math.max(1, players.length)} fertig)`;
+  }
 
   list.innerHTML = "";
-  if (duelState.players.length === 0) {
+  if (players.length === 0) {
     list.innerHTML = `<div class="muted">Noch keine Ergebnisse im Raum.</div>`;
   } else {
-    duelState.players.forEach((p, idx) => {
+    const ordered = leaderInfo ? leaderInfo.sorted : players;
+    ordered.forEach((p, idx) => {
+      const isWinner = showWinnerBanner && leaderInfo && (
+        leaderInfo.isTie
+          ? leaderInfo.tied.some((t) => t.player_id === p.player_id)
+          : p.player_id === leaderInfo.top.player_id
+      );
+      const isMe = p.player_id === (duelState.playerId || getDuelPlayerId());
       const row = document.createElement("div");
-      row.className = "duel-player-row";
+      row.className = `duel-player-row${isWinner ? " is-winner" : ""}${isMe ? " is-me" : ""}`;
       const rSummary = (p.round_results || [])
         .map((r) => `R${r.round}:${r.won ? r.tries + "/" + MAX_ROWS : "X"}`)
         .join(" · ");
       const sec = Math.round((Number(p.total_ms || 0)) / 1000);
+      const rankLabel = idx === 0 && showWinnerBanner && !leaderInfo.isTie ? "👑 #1" : `#${idx + 1}`;
+      const meTag = isMe ? ` <span class="duel-me-tag">Du</span>` : "";
       row.innerHTML = `
         <div class="duel-player-top">
-          <span>#${idx + 1} ${escapeHtml(p.player_name || "Spieler")}</span>
+          <span>${rankLabel} ${escapeHtml(p.player_name || "Spieler")}${meTag}</span>
           <span>${p.total_score} Pkt · ${sec}s ${p.completed ? "✓" : "…"}</span>
         </div>
         <div class="duel-player-rounds">${rSummary || "Noch keine Runde beendet"}</div>
       `;
       list.appendChild(row);
     });
+  }
+
+  if (activeActions && finishedActions) {
+    activeActions.classList.toggle("hidden", localFinished);
+    finishedActions.classList.toggle("hidden", !localFinished);
   }
 
   const nextBtn = document.getElementById("btn-duel-next-round");
@@ -878,8 +954,8 @@ function renderFooterState() {
 
   if (duelNextBtn && isDuel) {
     const hasMore = duelState.roundResults.length < duelState.rounds;
-    duelNextBtn.disabled = !hasMore;
-    duelNextBtn.textContent = hasMore ? "Nächstes Wort" : "Stand ansehen";
+    duelNextBtn.disabled = false;
+    duelNextBtn.textContent = hasMore ? "Nächstes Wort" : "Ergebnis anzeigen";
   }
   updateSubmitButton();
 }
@@ -1280,6 +1356,17 @@ function bindEvents() {
       document.getElementById("duel-status-msg").textContent = err.message;
     }
   });
+  const exitDuelToMode = (targetMode = "free") => {
+    stopDuelPolling();
+    duelState.code = "";
+    duelState.words = [];
+    duelState.roundIndex = 0;
+    duelState.roundResults = [];
+    duelState.players = [];
+    closeModal("modal-duel-standings");
+    startGame(targetMode);
+  };
+
   const advanceDuelRound = () => {
     if (duelState.roundResults.length >= duelState.rounds) {
       refreshDuelStandings();
@@ -1296,6 +1383,16 @@ function bindEvents() {
     refreshDuelStandings();
     openModal("modal-duel-standings");
   });
+  document.getElementById("btn-duel-rematch").addEventListener("click", () => {
+    const prevName = duelState.playerName || readJSON(`${STORAGE_PREFIX}duel_name`, "");
+    const prevRounds = duelState.rounds || 5;
+    closeModal("modal-duel-standings");
+    openDuelModal();
+    document.getElementById("duel-name").value = prevName;
+    document.getElementById("duel-rounds").value = String(prevRounds);
+    document.getElementById("duel-join-code").value = "";
+  });
+  document.getElementById("btn-duel-exit").addEventListener("click", () => exitDuelToMode("free"));
 
   document.getElementById("btn-post-stats").addEventListener("click", () => openStatsModal());
   document.getElementById("btn-post-new").addEventListener("click", () => startGame("free"));
