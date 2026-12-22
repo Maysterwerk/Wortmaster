@@ -267,16 +267,31 @@ function getDuelSeriesStatus() {
 
 function getDuelLeaderInfo(players) {
   if (!Array.isArray(players) || players.length === 0) return null;
+  const hasPlayed = (p) =>
+    Boolean(p.completed) || (Array.isArray(p.round_results) && p.round_results.length > 0);
   const sorted = [...players].sort((a, b) => {
+    const aDone = a.completed ? 1 : 0;
+    const bDone = b.completed ? 1 : 0;
+    if (aDone !== bDone) return bDone - aDone;
+
+    const aPlayed = hasPlayed(a) ? 1 : 0;
+    const bPlayed = hasPlayed(b) ? 1 : 0;
+    if (aPlayed !== bPlayed) return bPlayed - aPlayed;
+
     const scoreDiff = Number(a.total_score || 0) - Number(b.total_score || 0);
     if (scoreDiff !== 0) return scoreDiff;
     return Number(a.total_ms || 0) - Number(b.total_ms || 0);
   });
   const top = sorted[0];
+  if (!hasPlayed(top)) return null;
   const topScore = Number(top.total_score || 0);
   const topMs = Number(top.total_ms || 0);
   const tied = sorted.filter(
-    (p) => Number(p.total_score || 0) === topScore && Number(p.total_ms || 0) === topMs
+    (p) =>
+      Boolean(p.completed) === Boolean(top.completed) &&
+      hasPlayed(p) &&
+      Number(p.total_score || 0) === topScore &&
+      Number(p.total_ms || 0) === topMs
   );
   return { sorted, top, tied, isTie: tied.length > 1 };
 }
@@ -295,7 +310,7 @@ function renderDuelStandingsModal() {
 
   const { localFinished, players, doneCount, allPlayersDone } = getDuelSeriesStatus();
   const leaderInfo = getDuelLeaderInfo(players);
-  const showWinnerBanner = Boolean(leaderInfo) && (localFinished || allPlayersDone);
+  const showWinnerBanner = Boolean(leaderInfo) && allPlayersDone;
 
   if (titleEl) {
     titleEl.textContent = allPlayersDone ? "Duell beendet" : "Duell-Gesamtergebnis";
@@ -425,7 +440,8 @@ function stopDuelPolling() {
 }
 
 async function createDuelRoom() {
-  const name = (document.getElementById("duel-name").value || "").trim() || "Spieler 1";
+  const savedCreateName = String(readJSON(`${STORAGE_PREFIX}duel_name`, "") || "").trim();
+  const name = (document.getElementById("duel-name").value || "").trim() || savedCreateName || "Spieler";
   const rounds = Math.max(1, Math.min(20, Number(document.getElementById("duel-rounds").value) || 5));
   const len = state.settings.wordLength;
   const code = generateDuelCode(6);
@@ -436,8 +452,6 @@ async function createDuelRoom() {
   duelState.seriesToken = `${rounds}|${len}|${Boolean(state.settings.useUmlauts)}|${duelState.words.join(",")}`;
   duelState.roundIndex = 0;
   duelState.roundResults = [];
-  duelState.playerId = getDuelPlayerId();
-  duelState.playerName = name;
 
   writeJSON(`${STORAGE_PREFIX}duel_name`, name);
 
@@ -471,8 +485,10 @@ async function joinDuelRoom(codeInput) {
     showToast("Bitte einen Raum-Code eingeben.");
     return;
   }
-  const name = (document.getElementById("duel-name").value || "").trim() || "Spieler 2";
-  writeJSON(`${STORAGE_PREFIX}duel_name`, name);
+  const playerId = getDuelPlayerId();
+  const savedName = String(readJSON(`${STORAGE_PREFIX}duel_name`, "") || "").trim();
+  const inputName = (document.getElementById("duel-name").value || "").trim();
+  let name = inputName || savedName;
 
   const statusEl = document.getElementById("duel-status-msg");
   statusEl.textContent = `Lade Raum ${code} …`;
@@ -499,12 +515,22 @@ async function joinDuelRoom(codeInput) {
   duelState.playerName = name;
 
   const existing = await sbRequest(
-    `duel_results?code=eq.${encodeURIComponent(code)}&player_id=eq.${encodeURIComponent(duelState.playerId)}`
+    `duel_results?code=eq.${encodeURIComponent(code)}&player_id=eq.${encodeURIComponent(playerId)}`
   );
-  if (Array.isArray(existing) && existing.length > 0 && Array.isArray(existing[0].round_results)) {
-    duelState.roundResults = existing[0].round_results;
-    duelState.roundIndex = Math.min(duelState.roundResults.length, Math.max(0, duelState.rounds - 1));
+  if (Array.isArray(existing) && existing.length > 0) {
+    const row = existing[0];
+    if (!inputName && !savedName && row.player_name) {
+      name = String(row.player_name).trim();
+    }
+    if (Array.isArray(row.round_results)) {
+      duelState.roundResults = row.round_results;
+      duelState.roundIndex = Math.min(duelState.roundResults.length, Math.max(0, duelState.rounds - 1));
+    }
   }
+  if (!name) name = "Spieler";
+  duelState.playerId = playerId;
+  duelState.playerName = name;
+  writeJSON(`${STORAGE_PREFIX}duel_name`, name);
 
   state.mode = "duel";
   await syncDuelResultToSupabase(false);
@@ -1696,7 +1722,8 @@ function init() {
     const duelCode = (params.get("duel") || "").trim().toUpperCase();
     if (duelCode) {
       const cfg = getSupabaseConfig();
-      if (cfg.url && cfg.anonKey) {
+      const savedName = String(readJSON(`${STORAGE_PREFIX}duel_name`, "") || "").trim();
+      if (cfg.url && cfg.anonKey && savedName) {
         try {
           await joinDuelRoom(duelCode);
         } catch {
