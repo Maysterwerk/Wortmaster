@@ -425,6 +425,67 @@ function openDuelModal() {
   openModal("modal-duel");
 }
 
+async function rematchInSameRoom() {
+  if (!duelState.code) {
+    openDuelModal();
+    return;
+  }
+  const code = duelState.code;
+  const rounds = Math.max(1, Math.min(20, Number(duelState.rounds) || 5));
+  const len = state.settings.wordLength;
+  const playerId = duelState.playerId || getDuelPlayerId();
+  const playerName = duelState.playerName || readJSON(`${STORAGE_PREFIX}duel_name`, "") || "Spieler";
+
+  const nextWords = pickDuelWords(rounds, len).map((w, i) => {
+    const pool = state.dict[len]?.targets || FALLBACK_DICT.lengths[String(len)].targets;
+    const prev = duelState.words[i];
+    if (prev && pool.length > 1 && w === prev) {
+      const idx = (pool.indexOf(w) + 1 + i) % pool.length;
+      return pool[idx];
+    }
+    return w;
+  });
+
+  await sbRequest(`duel_rooms?code=eq.${encodeURIComponent(code)}`, {
+    method: "PATCH",
+    body: {
+      rounds,
+      word_length: len,
+      use_umlauts: state.settings.useUmlauts,
+      dict_version: state.dictVersion,
+      words: nextWords
+    },
+    prefer: "return=minimal"
+  });
+
+  // Reset all players' results in this room so everyone starts fresh in the same room
+  await sbRequest(`duel_results?code=eq.${encodeURIComponent(code)}`, {
+    method: "PATCH",
+    body: {
+      round_results: [],
+      total_score: 0,
+      total_ms: 0,
+      completed: false,
+      updated_at: new Date().toISOString()
+    },
+    prefer: "return=minimal"
+  });
+
+  duelState.rounds = rounds;
+  duelState.words = nextWords;
+  duelState.roundIndex = 0;
+  duelState.roundResults = [];
+  duelState.playerId = playerId;
+  duelState.playerName = playerName;
+
+  state.mode = "duel";
+  await syncDuelResultToSupabase(false);
+  startDuelPolling();
+  closeModal("modal-duel-standings");
+  startGame("duel");
+  showToast(`Neues Duell im Raum ${code} gestartet.`);
+}
+
 const state = {
   settings: { ...DEFAULT_SETTINGS },
   dictVersion: "fallback",
@@ -1383,14 +1444,16 @@ function bindEvents() {
     refreshDuelStandings();
     openModal("modal-duel-standings");
   });
-  document.getElementById("btn-duel-rematch").addEventListener("click", () => {
-    const prevName = duelState.playerName || readJSON(`${STORAGE_PREFIX}duel_name`, "");
-    const prevRounds = duelState.rounds || 5;
-    closeModal("modal-duel-standings");
-    openDuelModal();
-    document.getElementById("duel-name").value = prevName;
-    document.getElementById("duel-rounds").value = String(prevRounds);
-    document.getElementById("duel-join-code").value = "";
+  document.getElementById("btn-duel-rematch").addEventListener("click", async () => {
+    const confirmed = window.confirm(
+      `Neues Duell im Raum ${duelState.code} starten?\n\nAlle Spielerstände in diesem Raum werden auf 0 zurückgesetzt und es gibt neue Wörter.`
+    );
+    if (!confirmed) return;
+    try {
+      await rematchInSameRoom();
+    } catch (err) {
+      showToast(err.message || "Revanche fehlgeschlagen.");
+    }
   });
   document.getElementById("btn-duel-exit").addEventListener("click", () => exitDuelToMode("free"));
 
