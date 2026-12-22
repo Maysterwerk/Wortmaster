@@ -772,3 +772,63 @@ html, body {
   flex-direction: column;
   gap: 8px;
 }
+
+.duel-profile-box {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.duel-section {
+  background: var(--bg);
+  border: 1px solid var(--surface-2);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.duel-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.duel-section-head h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--text);
+}
+
+.duel-section-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: #7dd3fc;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.duel-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.duel-divider::before,
+.duel-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--surface-2);
+}

@@ -183,28 +183,38 @@
         <button class="icon-btn modal-close" type="button" data-close="modal-duel">✕</button>
       </div>
 
-      <div class="duel-grid-2">
+      <section class="duel-profile-box">
         <label class="duel-field">
-          <span>Dein Name</span>
+          <span>Dein Spielername (für Erstellen &amp; Beitreten)</span>
           <input id="duel-name" type="text" maxlength="20" placeholder="z. B. Thorsten" />
         </label>
+      </section>
+
+      <section class="duel-section">
+        <div class="duel-section-head">
+          <h3>Neuen Raum erstellen</h3>
+          <span class="duel-section-tag">Host</span>
+        </div>
         <label class="duel-field">
-          <span>Runden (frei wählbar)</span>
+          <span>Rundenanzahl (1–20)</span>
           <input id="duel-rounds" type="number" min="1" max="20" value="5" />
         </label>
-      </div>
+        <button id="btn-duel-create" class="btn btn-primary w-full" type="button">Neues Duell erstellen &amp; Link kopieren</button>
+      </section>
 
-      <div class="duel-grid-2">
+      <div class="duel-divider"><span>oder</span></div>
+
+      <section class="duel-section">
+        <div class="duel-section-head">
+          <h3>Bestehendem Raum beitreten</h3>
+          <span class="duel-section-tag">Gast</span>
+        </div>
         <label class="duel-field">
-          <span>Raum-Code (zum Beitreten)</span>
+          <span>Raum-Code</span>
           <input id="duel-join-code" type="text" maxlength="10" placeholder="z. B. K7M2P9" />
         </label>
-        <div class="duel-field duel-align-end">
-          <button id="btn-duel-join" class="btn btn-secondary w-full" type="button">Beitreten</button>
-        </div>
-      </div>
-
-      <button id="btn-duel-create" class="btn btn-primary w-full" type="button">Neues Duell erstellen & Link kopieren</button>
+        <button id="btn-duel-join" class="btn btn-secondary w-full" type="button">Raum beitreten</button>
+      </section>
 
       <div id="duel-status-msg" class="muted"></div>
     </div>
