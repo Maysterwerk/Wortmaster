@@ -556,3 +556,140 @@ html, body {
   opacity: 0.72;
   cursor: default;
 }
+
+.duel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: #172554;
+  border: 1px solid #38bdf8;
+  border-radius: 10px;
+  padding: 6px 8px;
+  flex-shrink: 0;
+}
+
+.duel-bar-meta, .duel-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.duel-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #bae6fd;
+}
+
+.duel-code {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f8fafc;
+}
+
+.duel-mini-btn {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.duel-card {
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+
+.duel-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.duel-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.duel-field input {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--surface-2);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.duel-align-end {
+  justify-content: flex-end;
+}
+
+.duel-config summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.duel-config {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg);
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--surface-2);
+}
+
+.duel-sql {
+  margin: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: #020617;
+  color: #93c5fd;
+  font-size: 0.65rem;
+  line-height: 1.35;
+  overflow-x: auto;
+  user-select: all;
+}
+
+.duel-standings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.duel-player-row {
+  background: var(--bg);
+  border: 1px solid var(--surface-2);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.duel-player-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.duel-player-rounds {
+  font-size: 0.74rem;
+  color: var(--muted);
+}

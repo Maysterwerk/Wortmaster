@@ -28,7 +28,21 @@
     <section class="mode-bar">
       <button id="btn-mode-daily" class="mode-btn active" type="button">Tageswort</button>
       <button id="btn-mode-free" class="mode-btn" type="button">Freies Spiel</button>
+      <button id="btn-mode-duel" class="mode-btn" type="button">Duell</button>
       <span id="badge-info" class="badge">#--</span>
+    </section>
+
+    <section id="duel-bar" class="duel-bar hidden" aria-live="polite">
+      <div class="duel-bar-meta">
+        <span id="duel-round-label" class="duel-pill">Runde 1/5</span>
+        <span id="duel-code-label" class="duel-code">Code: ------</span>
+        <span id="duel-players-count" class="duel-pill">0/0 fertig</span>
+      </div>
+      <div class="duel-bar-actions">
+        <button id="btn-duel-share" class="duel-mini-btn" type="button">Link kopieren</button>
+        <button id="btn-duel-standings" class="duel-mini-btn" type="button">Stand</button>
+        <button id="btn-duel-lobby" class="duel-mini-btn" type="button">Raum</button>
+      </div>
     </section>
 
     <main class="board-area">
@@ -152,6 +166,97 @@
       </div>
       <div id="stats-dist" class="stats-dist"></div>
       <button id="btn-stats-new-game" class="btn btn-primary w-full" type="button">Neues Freies Spiel</button>
+    </div>
+  </div>
+
+
+  <!-- Modal: Duell erstellen / beitreten -->
+  <div id="modal-duel" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card duel-card">
+      <div class="modal-header">
+        <h2>Mehrspieler-Duell</h2>
+        <button class="icon-btn modal-close" type="button" data-close="modal-duel">✕</button>
+      </div>
+
+      <div class="duel-grid-2">
+        <label class="duel-field">
+          <span>Dein Name</span>
+          <input id="duel-name" type="text" maxlength="20" placeholder="z. B. Thorsten" />
+        </label>
+        <label class="duel-field">
+          <span>Runden (frei wählbar)</span>
+          <input id="duel-rounds" type="number" min="1" max="20" value="5" />
+        </label>
+      </div>
+
+      <div class="duel-grid-2">
+        <label class="duel-field">
+          <span>Raum-Code (zum Beitreten)</span>
+          <input id="duel-join-code" type="text" maxlength="10" placeholder="z. B. K7M2P9" />
+        </label>
+        <div class="duel-field duel-align-end">
+          <button id="btn-duel-join" class="btn btn-secondary w-full" type="button">Beitreten</button>
+        </div>
+      </div>
+
+      <button id="btn-duel-create" class="btn btn-primary w-full" type="button">Neues Duell erstellen & Link kopieren</button>
+
+      <details class="duel-config">
+        <summary>Supabase-Verbindung (einmalig einrichten)</summary>
+        <label class="duel-field">
+          <span>Supabase URL</span>
+          <input id="duel-sb-url" type="url" placeholder="https://xxxx.supabase.co" />
+        </label>
+        <label class="duel-field">
+          <span>Supabase Anon Key</span>
+          <input id="duel-sb-key" type="text" placeholder="eyJ..." />
+        </label>
+        <button id="btn-duel-save-config" class="btn btn-secondary w-full" type="button">Verbindung speichern</button>
+        <pre id="duel-sql-hint" class="duel-sql">create table if not exists public.duel_rooms (
+  code text primary key,
+  rounds int not null default 5,
+  word_length int not null default 5,
+  use_umlauts boolean not null default false,
+  dict_version text not null default 'fallback',
+  words jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.duel_results (
+  code text not null references public.duel_rooms(code) on delete cascade,
+  player_id text not null,
+  player_name text not null,
+  round_results jsonb not null default '[]'::jsonb,
+  total_score int not null default 0,
+  total_ms bigint not null default 0,
+  completed boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (code, player_id)
+);
+
+alter table public.duel_rooms enable row level security;
+alter table public.duel_results enable row level security;
+create policy "public_duel_rooms" on public.duel_rooms for all using (true) with check (true);
+create policy "public_duel_results" on public.duel_results for all using (true) with check (true);</pre>
+      </details>
+
+      <div id="duel-status-msg" class="muted"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Duell-Gesamtergebnis -->
+  <div id="modal-duel-standings" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card duel-card">
+      <div class="modal-header">
+        <h2>Duell-Gesamtergebnis</h2>
+        <button class="icon-btn modal-close" type="button" data-close="modal-duel-standings">✕</button>
+      </div>
+      <div id="duel-standings-meta" class="muted"></div>
+      <div id="duel-standings-list" class="duel-standings-list"></div>
+      <div class="solution-banner-actions">
+        <button id="btn-duel-copy-link" class="btn btn-secondary" type="button">Einladungslink</button>
+        <button id="btn-duel-next-round" class="btn btn-primary" type="button">Nächste Runde</button>
+      </div>
     </div>
   </div>
 
