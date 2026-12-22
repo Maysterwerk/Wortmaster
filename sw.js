@@ -1,4 +1,4 @@
-const CACHE_NAME = "wortmaster-v29";
+const CACHE_NAME = "wortmaster-v30";
 const ASSETS = [
   "./",
   "./index.html",
