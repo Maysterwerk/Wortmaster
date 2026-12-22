@@ -1,11 +1,14 @@
-const CACHE_NAME = "wortmaster-v26";
+const CACHE_NAME = "wortmaster-v27";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./manifest.webmanifest",
-  "./words-de.json"
+  "./words-de.json",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png"
 ];
 
 self.addEventListener("install", (event) => {
