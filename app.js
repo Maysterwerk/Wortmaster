@@ -29,6 +29,7 @@ const duelState = {
   code: "",
   rounds: 5,
   words: [],
+  seriesToken: "",
   roundIndex: 0,
   roundResults: [], // { round, word, tries, won, score, ms }
   roundStartMs: 0,
@@ -36,7 +37,8 @@ const duelState = {
   playerName: "",
   players: [],
   pollTimer: null,
-  channel: null
+  channel: null,
+  syncingRematch: false
 };
 
 function getDuelPlayerId() {
@@ -170,10 +172,57 @@ async function syncDuelResultToSupabase(completedFlag = false) {
 async function refreshDuelStandings() {
   if (!duelState.code) return;
   try {
-    const rows = await sbRequest(
-      `duel_results?code=eq.${encodeURIComponent(duelState.code)}&order=completed.desc,total_score.asc,total_ms.asc`
+    const [rows, rooms] = await Promise.all([
+      sbRequest(
+        `duel_results?code=eq.${encodeURIComponent(duelState.code)}&order=completed.desc,total_score.asc,total_ms.asc`
+      ),
+      sbRequest(
+        `duel_rooms?code=eq.${encodeURIComponent(duelState.code)}&select=code,rounds,word_length,use_umlauts,dict_version,words`
+      )
+    ]);
+
+    const room = Array.isArray(rooms) && rooms.length > 0 ? rooms[0] : null;
+    const playerRows = Array.isArray(rows) ? rows : [];
+    const myRow = playerRows.find(
+      (p) => p.player_id === (duelState.playerId || getDuelPlayerId())
     );
-    duelState.players = Array.isArray(rows) ? rows : [];
+
+    if (room && !duelState.syncingRematch) {
+      const roomWords = Array.isArray(room.words) ? room.words : [];
+      const roomToken = `${room.rounds || 5}|${room.word_length || 5}|${Boolean(room.use_umlauts)}|${roomWords.join(",")}`;
+      const localToken = `${duelState.rounds || 5}|${state.settings.wordLength}|${Boolean(state.settings.useUmlauts)}|${(duelState.words || []).join(",")}`;
+
+      const remoteReset =
+        duelState.seriesToken &&
+        roomToken !== duelState.seriesToken &&
+        roomToken !== localToken &&
+        (!myRow || !myRow.completed || (Array.isArray(myRow.round_results) && myRow.round_results.length === 0));
+
+      if (remoteReset) {
+        state.settings.wordLength = Number(room.word_length) || state.settings.wordLength;
+        state.settings.useUmlauts = Boolean(room.use_umlauts);
+        writeJSON(`${STORAGE_PREFIX}settings`, state.settings);
+
+        duelState.rounds = Number(room.rounds) || 5;
+        duelState.words = roomWords.length ? roomWords : pickDuelWords(duelState.rounds, state.settings.wordLength);
+        duelState.seriesToken = roomToken;
+        duelState.roundIndex = 0;
+        duelState.roundResults = [];
+        duelState.players = playerRows;
+
+        closeModal("modal-duel-standings");
+        await syncDuelResultToSupabase(false);
+        startGame("duel");
+        showToast(`Neues Duell im Raum ${duelState.code} gestartet.`);
+        return;
+      }
+
+      if (!duelState.seriesToken) {
+        duelState.seriesToken = roomToken;
+      }
+    }
+
+    duelState.players = playerRows;
     renderDuelBar();
     renderDuelStandingsModal();
   } catch {
@@ -340,6 +389,7 @@ async function createDuelRoom() {
   duelState.code = code;
   duelState.rounds = rounds;
   duelState.words = pickDuelWords(rounds, len);
+  duelState.seriesToken = `${rounds}|${len}|${Boolean(state.settings.useUmlauts)}|${duelState.words.join(",")}`;
   duelState.roundIndex = 0;
   duelState.roundResults = [];
   duelState.playerId = getDuelPlayerId();
@@ -398,6 +448,7 @@ async function joinDuelRoom(codeInput) {
   duelState.words = Array.isArray(room.words) && room.words.length
     ? room.words
     : pickDuelWords(duelState.rounds, state.settings.wordLength);
+  duelState.seriesToken = `${duelState.rounds}|${state.settings.wordLength}|${Boolean(state.settings.useUmlauts)}|${duelState.words.join(",")}`;
   duelState.roundIndex = 0;
   duelState.roundResults = [];
   duelState.playerId = getDuelPlayerId();
@@ -446,44 +497,51 @@ async function rematchInSameRoom() {
     return w;
   });
 
-  await sbRequest(`duel_rooms?code=eq.${encodeURIComponent(code)}`, {
-    method: "PATCH",
-    body: {
-      rounds,
-      word_length: len,
-      use_umlauts: state.settings.useUmlauts,
-      dict_version: state.dictVersion,
-      words: nextWords
-    },
-    prefer: "return=minimal"
-  });
+  duelState.syncingRematch = true;
+  try {
+    await sbRequest(`duel_rooms?code=eq.${encodeURIComponent(code)}`, {
+      method: "PATCH",
+      body: {
+        rounds,
+        word_length: len,
+        use_umlauts: state.settings.useUmlauts,
+        dict_version: state.dictVersion,
+        words: nextWords
+      },
+      prefer: "return=minimal"
+    });
 
-  // Reset all players' results in this room so everyone starts fresh in the same room
-  await sbRequest(`duel_results?code=eq.${encodeURIComponent(code)}`, {
-    method: "PATCH",
-    body: {
-      round_results: [],
-      total_score: 0,
-      total_ms: 0,
-      completed: false,
-      updated_at: new Date().toISOString()
-    },
-    prefer: "return=minimal"
-  });
+    // Reset all players' results in this room so everyone starts fresh in the same room
+    await sbRequest(`duel_results?code=eq.${encodeURIComponent(code)}`, {
+      method: "PATCH",
+      body: {
+        round_results: [],
+        total_score: 0,
+        total_ms: 0,
+        completed: false,
+        updated_at: new Date().toISOString()
+      },
+      prefer: "return=minimal"
+    });
 
-  duelState.rounds = rounds;
-  duelState.words = nextWords;
-  duelState.roundIndex = 0;
-  duelState.roundResults = [];
-  duelState.playerId = playerId;
-  duelState.playerName = playerName;
+    const nextToken = `${rounds}|${len}|${Boolean(state.settings.useUmlauts)}|${nextWords.join(",")}`;
+    duelState.rounds = rounds;
+    duelState.words = nextWords;
+    duelState.seriesToken = nextToken;
+    duelState.roundIndex = 0;
+    duelState.roundResults = [];
+    duelState.playerId = playerId;
+    duelState.playerName = playerName;
 
-  state.mode = "duel";
-  await syncDuelResultToSupabase(false);
-  startDuelPolling();
-  closeModal("modal-duel-standings");
-  startGame("duel");
-  showToast(`Neues Duell im Raum ${code} gestartet.`);
+    state.mode = "duel";
+    await syncDuelResultToSupabase(false);
+    startDuelPolling();
+    closeModal("modal-duel-standings");
+    startGame("duel");
+    showToast(`Neues Duell im Raum ${code} gestartet.`);
+  } finally {
+    duelState.syncingRematch = false;
+  }
 }
 
 const state = {
@@ -1421,6 +1479,7 @@ function bindEvents() {
     stopDuelPolling();
     duelState.code = "";
     duelState.words = [];
+    duelState.seriesToken = "";
     duelState.roundIndex = 0;
     duelState.roundResults = [];
     duelState.players = [];
