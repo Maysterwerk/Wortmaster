@@ -219,6 +219,7 @@ async function refreshDuelStandings() {
         duelState.rounds = Number(room.rounds) || 5;
         duelState.words = roomWords.length ? roomWords : pickDuelWords(duelState.rounds, state.settings.wordLength);
         duelState.seriesToken = roomToken;
+        clearDuelRoundState(duelState.code, duelState.playerId || getDuelPlayerId());
         duelState.roundIndex = 0;
         duelState.roundResults = [];
         duelState.players = playerRows;
@@ -517,12 +518,14 @@ async function joinDuelRoom(codeInput) {
   const existing = await sbRequest(
     `duel_results?code=eq.${encodeURIComponent(code)}&player_id=eq.${encodeURIComponent(playerId)}`
   );
+  let existingResults = [];
   if (Array.isArray(existing) && existing.length > 0) {
     const row = existing[0];
     if (!inputName && !savedName && row.player_name) {
       name = String(row.player_name).trim();
     }
     if (Array.isArray(row.round_results)) {
+      existingResults = row.round_results;
       duelState.roundResults = row.round_results;
       duelState.roundIndex = Math.min(duelState.roundResults.length, Math.max(0, duelState.rounds - 1));
     }
@@ -536,7 +539,70 @@ async function joinDuelRoom(codeInput) {
   await syncDuelResultToSupabase(false);
   startDuelPolling();
   closeModal("modal-duel");
-  startGame("duel");
+
+  // Restore saved in-progress round state if it matches the room series token & round
+  const savedRound = readDuelRoundState(code, playerId);
+  const seriesMatch = savedRound && savedRound.seriesToken === duelState.seriesToken;
+  const alreadyDoneRound = existingResults.some((r) => Number(r.round) === Number(savedRound?.round));
+
+  if (
+    seriesMatch &&
+    !alreadyDoneRound &&
+    Array.isArray(savedRound.guesses) &&
+    savedRound.guesses.length > 0 &&
+    savedRound.targetWord === duelState.words[Math.min(duelState.roundIndex, duelState.words.length - 1)]
+  ) {
+    duelState.roundIndex = Math.max(0, Math.min(duelState.rounds - 1, Number(savedRound.round) - 1));
+    startGame("duel");
+    state.guesses = savedRound.guesses;
+    state.evaluations = savedRound.evaluations || [];
+    state.status = savedRound.status || "playing";
+    recomputeKeyboardAndLocks();
+    prepareNextRowGuess();
+    renderBoard();
+    renderKeyboard();
+    renderFooterState();
+  } else {
+    startGame("duel");
+    if (duelState.roundResults.length >= duelState.rounds) {
+      renderDuelStandingsModal();
+      openModal("modal-duel-standings");
+    }
+  }
+}
+
+
+function getDuelRoundStorageKey(code, playerId) {
+  return `${STORAGE_PREFIX}duel_round_${code}_${playerId}`;
+}
+
+function readDuelRoundState(code, playerId) {
+  if (!code || !playerId) return null;
+  return readJSON(getDuelRoundStorageKey(code, playerId), null);
+}
+
+function saveDuelRoundState() {
+  if (state.mode !== "duel" || !duelState.code) return;
+  const pid = duelState.playerId || getDuelPlayerId();
+  const roundNum = duelState.roundIndex + 1;
+  writeJSON(getDuelRoundStorageKey(duelState.code, pid), {
+    code: duelState.code,
+    seriesToken: duelState.seriesToken,
+    round: roundNum,
+    targetWord: state.targetWord,
+    guesses: state.guesses,
+    evaluations: state.evaluations,
+    status: state.status
+  });
+}
+
+function clearDuelRoundState(code, playerId) {
+  if (!code || !playerId) return;
+  try {
+    localStorage.removeItem(getDuelRoundStorageKey(code, playerId));
+  } catch {
+    // ignore
+  }
 }
 
 function setDuelInviteMode(isInvite) {
@@ -624,6 +690,7 @@ async function rematchInSameRoom() {
     duelState.rounds = rounds;
     duelState.words = nextWords;
     duelState.seriesToken = nextToken;
+    clearDuelRoundState(code, playerId);
     duelState.roundIndex = 0;
     duelState.roundResults = [];
     duelState.playerId = playerId;
@@ -1308,14 +1375,18 @@ async function handleEnter() {
     state.status = "won";
     if (state.mode === "duel") {
       const elapsed = Math.max(0, Date.now() - (duelState.roundStartMs || Date.now()));
-      duelState.roundResults.push({
-        round: duelState.roundIndex + 1,
-        word: state.targetWord,
-        tries: state.guesses.length,
-        won: true,
-        score: state.guesses.length,
-        ms: elapsed
-      });
+      const rNum = duelState.roundIndex + 1;
+      if (!duelState.roundResults.some((r) => Number(r.round) === rNum)) {
+        duelState.roundResults.push({
+          round: rNum,
+          word: state.targetWord,
+          tries: state.guesses.length,
+          won: true,
+          score: state.guesses.length,
+          ms: elapsed
+        });
+      }
+      clearDuelRoundState(duelState.code, duelState.playerId || getDuelPlayerId());
       syncDuelResultToSupabase(duelState.roundResults.length >= duelState.rounds);
     } else {
       recordStat(true, state.guesses.length);
@@ -1324,14 +1395,18 @@ async function handleEnter() {
     state.status = "lost";
     if (state.mode === "duel") {
       const elapsed = Math.max(0, Date.now() - (duelState.roundStartMs || Date.now()));
-      duelState.roundResults.push({
-        round: duelState.roundIndex + 1,
-        word: state.targetWord,
-        tries: MAX_ROWS,
-        won: false,
-        score: MAX_ROWS + 2,
-        ms: elapsed
-      });
+      const rNum = duelState.roundIndex + 1;
+      if (!duelState.roundResults.some((r) => Number(r.round) === rNum)) {
+        duelState.roundResults.push({
+          round: rNum,
+          word: state.targetWord,
+          tries: MAX_ROWS,
+          won: false,
+          score: MAX_ROWS + 2,
+          ms: elapsed
+        });
+      }
+      clearDuelRoundState(duelState.code, duelState.playerId || getDuelPlayerId());
       syncDuelResultToSupabase(duelState.roundResults.length >= duelState.rounds);
     } else {
       recordStat(false, 0);
@@ -1471,6 +1546,10 @@ function pickRandomWord() {
 }
 
 function saveDailyState() {
+  if (state.mode === "duel") {
+    saveDuelRoundState();
+    return;
+  }
   if (state.mode !== "daily") return;
   writeJSON(getDailyKey(), {
     targetWord: state.targetWord,
@@ -1589,6 +1668,9 @@ function bindEvents() {
   });
   const exitDuelToMode = (targetMode = "free") => {
     stopDuelPolling();
+    if (duelState.code) {
+      clearDuelRoundState(duelState.code, duelState.playerId || getDuelPlayerId());
+    }
     duelState.code = "";
     duelState.words = [];
     duelState.seriesToken = "";
