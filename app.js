@@ -539,13 +539,33 @@ async function joinDuelRoom(codeInput) {
   startGame("duel");
 }
 
-function openDuelModal() {
+function setDuelInviteMode(isInvite) {
+  const createWrap = document.getElementById("duel-create-wrap");
+  const showCreateBtn = document.getElementById("btn-duel-show-create");
+  const joinBtn = document.getElementById("btn-duel-join");
+  if (createWrap) createWrap.classList.toggle("hidden", Boolean(isInvite));
+  if (showCreateBtn) showCreateBtn.classList.toggle("hidden", !isInvite);
+  if (joinBtn) {
+    joinBtn.classList.toggle("btn-primary", Boolean(isInvite));
+    joinBtn.classList.toggle("btn-secondary", !isInvite);
+  }
+}
+
+function openDuelModal(options = {}) {
+  const inviteMode = Boolean(options.inviteMode);
   const nameEl = document.getElementById("duel-name");
   const codeEl = document.getElementById("duel-join-code");
   const savedName = readJSON(`${STORAGE_PREFIX}duel_name`, "");
   nameEl.value = savedName;
-  codeEl.value = duelState.code || "";
-  document.getElementById("duel-status-msg").textContent = "";
+  if (options.code) {
+    codeEl.value = String(options.code).toUpperCase();
+  } else if (!inviteMode) {
+    codeEl.value = duelState.code || "";
+  }
+  setDuelInviteMode(inviteMode);
+  document.getElementById("duel-status-msg").textContent = inviteMode
+    ? "Du wurdest über einen Raum-Link eingeladen. Namen eingeben und beitreten."
+    : "";
   openModal("modal-duel");
   setTimeout(() => {
     if (!savedName) nameEl.focus();
@@ -1553,6 +1573,13 @@ function bindEvents() {
       document.getElementById("duel-status-msg").textContent = err.message;
     }
   });
+  const showCreateBtn = document.getElementById("btn-duel-show-create");
+  if (showCreateBtn) {
+    showCreateBtn.addEventListener("click", () => {
+      setDuelInviteMode(false);
+      document.getElementById("duel-status-msg").textContent = "";
+    });
+  }
   document.getElementById("btn-duel-join").addEventListener("click", async () => {
     try {
       await joinDuelRoom(document.getElementById("duel-join-code").value);
@@ -1727,12 +1754,10 @@ function init() {
         try {
           await joinDuelRoom(duelCode);
         } catch {
-          openDuelModal();
-          document.getElementById("duel-join-code").value = duelCode;
+          openDuelModal({ inviteMode: true, code: duelCode });
         }
       } else {
-        openDuelModal();
-        document.getElementById("duel-join-code").value = duelCode;
+        openDuelModal({ inviteMode: true, code: duelCode });
       }
     }
   });

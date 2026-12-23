@@ -196,19 +196,21 @@
         </label>
       </section>
 
-      <section class="duel-section">
-        <div class="duel-section-head">
-          <h3>Neuen Raum erstellen</h3>
-          <span class="duel-section-tag">Host</span>
-        </div>
-        <label class="duel-field">
-          <span>Rundenanzahl (1–20)</span>
-          <input id="duel-rounds" type="number" inputmode="numeric" min="1" max="20" value="5" />
-        </label>
-        <button id="btn-duel-create" class="btn btn-primary w-full" type="button">Neues Duell erstellen &amp; Link kopieren</button>
-      </section>
+      <div id="duel-create-wrap">
+        <section class="duel-section">
+          <div class="duel-section-head">
+            <h3>Neuen Raum erstellen</h3>
+            <span class="duel-section-tag">Host</span>
+          </div>
+          <label class="duel-field">
+            <span>Rundenanzahl (1–20)</span>
+            <input id="duel-rounds" type="number" inputmode="numeric" min="1" max="20" value="5" />
+          </label>
+          <button id="btn-duel-create" class="btn btn-primary w-full" type="button">Neues Duell erstellen &amp; Link kopieren</button>
+        </section>
 
-      <div class="duel-divider"><span>oder</span></div>
+        <div id="duel-create-divider" class="duel-divider"><span>oder</span></div>
+      </div>
 
       <section class="duel-section">
         <div class="duel-section-head">
@@ -219,7 +221,8 @@
           <span>Raum-Code</span>
           <input id="duel-join-code" type="text" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="z. B. K7M2P9" />
         </label>
-        <button id="btn-duel-join" class="btn btn-secondary w-full" type="button">Raum beitreten</button>
+        <button id="btn-duel-join" class="btn btn-primary w-full" type="button">Raum beitreten</button>
+        <button id="btn-duel-show-create" class="btn btn-secondary w-full hidden" type="button">Lieber eigenen Raum erstellen</button>
       </section>
 
       <div id="duel-status-msg" class="muted"></div>
